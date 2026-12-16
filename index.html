@@ -53,6 +53,7 @@ textarea{min-height:70px;resize:vertical}
 .num button{width:38px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font-size:20px}
 .num input{width:58px;text-align:center;padding:10px 4px}
 .row.g{flex-wrap:nowrap;gap:6px}.row.g>span{flex:none}
+#pcont{font-size:15px;line-height:1.5;color:#dfe7f3;margin-top:6px}.ppre{margin:6px 0 4px;color:var(--mute);font-style:italic}.pstep{border-top:1px solid var(--line);padding:10px 0}.pstep b{display:block;color:#fff;margin-bottom:4px}
 .step{border-top:1px solid var(--line);padding:10px 0}
 .step:first-of-type{border-top:0}
 .step b{display:block}
@@ -95,8 +96,8 @@ textarea{min-height:70px;resize:vertical}
     <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><span id="dayl">…</span><button id="next" aria-label="Jour suivant">›</button></div>
   </div>
   <div class="plan" id="plan"><div class="meta">Séance prévue</div><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
-    <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details>
-    <div id="coach"></div></div>
+    <div id="coach"></div>
+    <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details></div>
 </header>
 <nav><div role="tablist">
   <button role="tab" id="t-matin" aria-selected="true">Matin</button>
@@ -230,7 +231,16 @@ function renderPlan(){renderCoach();
   if(planOf(day)===undefined){$('ptitle').textContent=navigator.onLine?'Chargement du planning…':'Planning pas encore gardé pour ce jour';$('pobj').textContent='';$('pdet').hidden=true;return;}
   if(!p){$('ptitle').textContent='Rien de prévu ce jour';$('pobj').textContent='Tu peux quand même noter une séance.';$('pdet').hidden=true;return;}
   $('ptitle').textContent=p.type+(p.duree?' · '+p.duree+' min':'')+(p.rpe?' · effort cible '+p.rpe+'/10':'');
-  $('pobj').textContent=p.obj;$('pdet').hidden=!p.cont;$('pcont').textContent=p.cont;}
+  $('pobj').textContent=p.obj;$('pdet').hidden=!p.cont;$('pcont').innerHTML=fmtCont(p.cont);}
+function fmtCont(c){if(!c)return '';const {pre,steps}=splitSteps(c);
+  const sent=t=>esc(t).replace(/([.;!?])\s+(?=[A-ZÀ-ÝÉ])/g,'$1<br>');
+  const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  let tail='';
+  const html=steps.map((st,i)=>{const head=st.title.replace(/…$/,'');let rest=st.body;
+    if(rest.startsWith(head))rest=rest.slice(head.length).replace(/^\s*[:,]\s*/,'');else{rest=st.body;}
+    if(i===steps.length-1){const k=rest.search(/[.!?]\s+(?=[A-ZÀ-ÝÉ])/);if(k>0){tail=rest.slice(k+1).trim();rest=rest.slice(0,k+1);}}
+    return '<div class="pstep"><b>'+esc(st.n+'. '+st.title)+'</b>'+sent(cap(rest))+'</div>';}).join('');
+  return (pre?'<p class="ppre">'+sent(pre)+'</p>':'')+html+(tail?'<div class="pstep"><b>À retenir</b>'+sent(tail)+'</div>':'');}
 
 // ---------- UI helpers ----------
 const chips=(key,list,val,cls='')=>'<div class="chips'+(list.length>7?' scroll':'')+'">'+list.map(x=>'<button type="button" class="chip '+cls+'" data-k="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+(String(val)===String(x))+'">'+esc(x)+'</button>').join('')+'</div>';
