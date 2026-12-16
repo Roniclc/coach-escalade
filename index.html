@@ -182,10 +182,15 @@ function applyResult(job,res){const key='coach:'+job.day;const st=(job.day===day
   if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
     st.sent.seance={ts:job.created,logRow:res.rows[0],chutesRows:res.rows.slice(1,1+nb),exRows:res.rows.slice(1+nb),links:prevL.concat(res.links||[]),texte:[prevT,...(res.texts||[])].filter(Boolean).join('\n---\n')};}
   save(key,st);}
-function doneText(job,res){
+function coachLine(res){const c=res.coach;if(c==='ok'){watchUntil=Date.now()+12*60e3;return '\nLe coach est prévenu : sa réponse s\'affichera en haut dans quelques minutes.';}
+  if(c==='recent')return '\nCoach déjà prévenu il y a moins de 10 min.';
+  if(typeof c==='string'&&c.startsWith('erreur'))return '\nLe coach n\'a pas pu être prévenu ('+c+'). Ton envoi est bien enregistré.';return '';}
+let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityState==='visible'&&navigator.onLine)refreshPlans();},60e3);
+function doneText(job,res){return doneText0(job,res)+coachLine(res);}
+function doneText0(job,res){
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées et relues (onglet Appli, ligne '+res.rows[0]+').';
   if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive et notée dans le Sheet (onglet Appli, ligne '+res.appliRow+').'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
-  const nb=job.payload.nChutes||0,r=res.rows;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(r.length-1-nb>0?', '+(r.length-1-nb)+' ligne(s) dans Exercices':'')+'.\nLe coach la lira à sa prochaine relance ou quand tu lui écris.';}
+  const nb=job.payload.nChutes||0,r=res.rows;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(r.length-1-nb>0?', '+(r.length-1-nb)+' ligne(s) dans Exercices':'')+'.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
 async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stopped=false;
   try{for(const job of await jobsAll()){
     try{const res=await api({action:job.kind==='matin'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
@@ -378,7 +383,7 @@ document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return
 loadDay();prefillMatin();render();showQueue();
 if(!cfg().url)showSetup();else{refreshPlans();flush(false);}
 addEventListener('online',()=>{flush(false);refreshPlans();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg().url){flush(false);if(!cache.at||cache.from>addDays(iso(new Date()),-3))refreshPlans();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg().url){flush(false);refreshPlans();}});
 setInterval(async()=>{try{if((await jobsAll()).length)flush(false);}catch(e){}},45000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
