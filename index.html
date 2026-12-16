@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coach escalade</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f8,#0d1524);--card:light-dark(#fff,#16213a);--ink:light-dark(#14213d,#e9eef7);--mute:light-dark(#5b6b85,#9fb0cc);--line:light-dark(#dbe2ec,#263452);--band:#14213d;--acc:#ff6b35;--sky:#8ecae6;--ok:#2a9d8f;--bad:#d62839}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
+.top{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+.top h1{font-size:34px;flex:1}
+.day{display:flex;align-items:center;gap:6px}
+.day button{background:#ffffff1f;color:#fff;border:0;border-radius:10px;width:44px;height:44px;font-size:22px}
+.day span{font-weight:600;min-width:7.5em;text-align:center}
+.plan{max-width:720px;margin:12px auto 0;background:#ffffff14;border-radius:14px;padding:12px 14px}
+.plan .meta{color:var(--sky);font-weight:600;font-size:15px}
+.plan h2{font-size:24px;margin:4px 0}
+.plan details{margin-top:6px;font-size:14px;color:#dfe7f3}
+.msg{margin-top:10px;background:#ffffff1a;border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:15px;color:#fff;white-space:pre-line}
+.msg small{display:block;color:var(--sky);font-weight:600;margin-bottom:4px;white-space:normal}
+.plan summary{cursor:pointer;color:var(--sky);min-height:32px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;max-width:720px;margin:0 auto}
+nav button{flex:1;height:52px;border:0;background:none;color:var(--mute);font:600 17px Barlow,sans-serif;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+main{max-width:720px;margin:0 auto;padding:14px 12px 120px}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+section.card h3{font-size:21px;margin-bottom:8px}
+label.l{display:block;font-weight:600;margin:12px 0 6px}
+.hint{color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;min-width:44px;height:44px;padding:0 12px;border-radius:22px;border:1.5px solid var(--line);background:none;color:var(--ink);font:500 16px Barlow,sans-serif}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip.hot[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],input[type=number],input[type=time],textarea,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+.num{display:flex;align-items:center;gap:4px}
+.num button{width:38px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font-size:20px}
+.num input{width:58px;text-align:center;padding:10px 4px}
+.row.g{flex-wrap:nowrap;gap:6px}.row.g>span{flex:none}
+.step{border-top:1px solid var(--line);padding:10px 0}
+.step:first-of-type{border-top:0}
+.step b{display:block}
+.step details{font-size:14px;color:var(--mute)}
+.tri{display:flex;gap:6px;margin-top:8px}
+.tri .chip{flex:1}
+.tri .chip.ok[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.tri .chip.no[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
+.bloc{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.bloc .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.x{background:none;border:0;color:var(--mute);font-size:15px;min-height:44px;text-decoration:underline}
+.add{width:100%;height:48px;margin-top:10px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:600 16px Barlow,sans-serif}
+.finger{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
+.finger span{font-size:15px}
+.send{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.send div{max-width:720px;margin:0 auto}
+.send button{width:100%;height:54px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 20px "Barlow Condensed",sans-serif}
+.send button:disabled{opacity:.5}
+#msg{max-width:720px;margin:0 auto 12px;padding:0 12px}
+.note{border-radius:12px;padding:12px 14px;font-size:15px;white-space:pre-line}
+.note.ok{background:light-dark(#e3f4f1,#123a35)}
+.note.err{background:light-dark(#fde7e9,#46161d)}
+.note.info{background:light-dark(#e8f1fb,#17284a)}
+.thumb{max-width:100%;max-height:220px;border-radius:10px;margin-top:8px;display:block}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+#queue{max-width:720px;margin:10px auto 0;padding:0 12px}
+#queue .note{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#queue button{flex:none;height:40px;border-radius:10px;border:0;background:var(--ink);color:var(--card);font:600 15px Barlow,sans-serif;padding:0 12px}
+#setup{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 40px}
+#setup div{max-width:520px;margin:0 auto}
+#setup h2{font-size:32px;margin-bottom:8px}
+#setup button{width:100%;height:52px;margin-top:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 19px "Barlow Condensed",sans-serif}
+@media(prefers-reduced-motion:no-preference){.chip{transition:background .12s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1 id="ttl">Coach</h1>
+    <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><span id="dayl">…</span><button id="next" aria-label="Jour suivant">›</button></div>
+  </div>
+  <div class="plan" id="plan"><div class="meta">Séance prévue</div><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
+    <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details>
+    <div id="coach"></div></div>
+</header>
+<nav><div role="tablist">
+  <button role="tab" id="t-matin" aria-selected="true">Matin</button>
+  <button role="tab" id="t-seance" aria-selected="false">Séance</button>
+  <button role="tab" id="t-capture" aria-selected="false">Capture</button>
+</div></nav>
+<div id="queue"></div>
+<div id="msg"></div>
+<main>
+<div id="v-matin"></div>
+<div id="v-seance" hidden></div>
+<div id="v-capture" hidden></div>
+</main>
+<div id="setup" hidden><div>
+  <h2>Réglage de l'appli</h2>
+  <p class="hint">À faire une seule fois. Colle les deux valeurs données dans les étapes d'installation.</p>
+  <label class="l" for="cfgurl">Adresse du script Google (finit par /exec)</label><input type="text" id="cfgurl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+  <label class="l" for="cfgsec">Code secret</label><input type="text" id="cfgsec" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label class="l" for="cfgsal">Tes salles, séparées par des virgules (la première est celle par défaut)</label><input type="text" id="cfgsal" autocomplete="off" placeholder="Ex. Ma salle, Salle du week-end">
+  <button type="button" id="cfgsave">Enregistrer</button>
+  <p id="cfgmsg" class="hint"></p>
+</div></div>
+<div class="send"><div><button id="go">Envoyer au coach</button></div></div>
+
+<script>
+{
+const FINGERS=[['AG','Annulaire gauche'],['PG','Petit doigt gauche'],['PD','Petit doigt droit']];
+const TYPES=['Bloc','Technique','Poutre','Renforcement','Voie','Endurance','Extérieur','Mobilité','Repos actif','Test'];
+const LIEUX_=()=>{const l=(cfg().salles||'').split(',').map(x=>x.trim()).filter(Boolean);return (l.length?l:['Ma salle']).concat(['Autre']);};
+const PLANCHES=['Moonboard 2024 à 40°','Kilter','Spray wall','Salle','Extérieur'];
+const BOARD=['6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A'];
+const SALLE=['Niveau 5','Niveau 6','Niveau 7','Niveau 8'];
+const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Peau','Tête'];
+const CAPTYPES=['Moonboard ou Kilter','Garmin sommeil','Garmin activité','Autre'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromIso=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const JOURS=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+const nice=s=>{const d=fromIso(s);return JOURS[d.getDay()]+' '+d.getDate()+' '+MOIS[d.getMonth()]};
+const parisNow=()=>{const f=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date());const g=t=>f.find(p=>p.type===t)?.value||'';return g('day')+' '+g('month')+' à '+g('hour')+' h '+g('minute')};
+const parisStamp=()=>{const f=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});return f.format(new Date())};
+const norm=s=>{s=String(s??'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?m[3]+'-'+pad(m[2])+'-'+pad(m[1]):s};
+const txt=s=>{s=String(s??'');return /^[=+\-@]/.test(s)||/^\d[\d\s.,:\/-]*$/.test(s.trim())?"'"+s:s};
+
+let day=iso(new Date()), tab='matin', busy=false;
+const store=(()=>{try{localStorage.setItem('_t','1');return localStorage}catch(e){return null}})();
+const load=k=>{try{return JSON.parse(store?.getItem(k)||'null')}catch(e){return null}};
+const save=(k,v)=>{try{store?.setItem(k,JSON.stringify(v))}catch(e){}};
+let D;
+const blank=()=>({matin:{forme:null,sommeil:null,gene:{},autre:'',heure:'',repos:false,note:''},
+  seance:{type:'',lieu:'',lieuAutre:'',steps:{},gain:{},blocs:[],duree:'',effort:null,gene:{},perf:'',ressenti:'',suivie:''},
+  cap:{type:'',note:''},sent:{}});
+const loadDay=()=>{D=load('coach:'+day)||blank();D.seance.blocs=D.seance.blocs||[];};
+const persist=()=>save('coach:'+day,D);
+let images={seance:[],capture:[]}, readings={seance:'',capture:''};
+
+// ---------- serveur (script Google) ----------
+const cfg=()=>load('coach:cfg')||{};
+class NetErr extends Error{}
+async function api(body){const c=cfg();if(!c.url||!c.secret)throw new Error('appli pas encore réglée');
+  let r;try{r=await fetch(c.url,{method:'POST',body:JSON.stringify({...body,secret:c.secret}),redirect:'follow'});}catch(e){throw new NetErr('pas de réseau');}
+  if(!r.ok)throw new NetErr('le serveur Google ne répond pas ('+r.status+')');
+  let j;try{j=await r.json();}catch(e){throw new Error("réponse illisible du script Google : vérifie l'adresse et le déploiement");}
+  if(!j.ok)throw new Error(j.error||'erreur du script Google');return j;}
+const errText=e=>String(e?.message||e||'erreur inconnue');
+// ---------- file d'attente (IndexedDB) ----------
+let dbp=null;
+const idb=()=>dbp||(dbp=new Promise((ok,ko)=>{const r=indexedDB.open('coach',1);r.onupgradeneeded=()=>r.result.createObjectStore('jobs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);}));
+const tx=async(mode,fn)=>{const db=await idb();return new Promise((ok,ko)=>{const t=db.transaction('jobs',mode);const st=t.objectStore('jobs');const res=fn(st);t.oncomplete=()=>ok(res?.result);t.onerror=()=>ko(t.error);});};
+const jobsAll=()=>tx('readonly',st=>st.getAll());
+const jobAdd=j=>tx('readwrite',st=>st.add(j));
+const jobDel=id=>tx('readwrite',st=>st.delete(id));
+const jobPut=j=>tx('readwrite',st=>st.put(j));
+let flushing=false,lastErr='';
+async function enqueue(job){
+  if(job.kind==='seance'){for(const j of await jobsAll())if(j.kind==='seance'&&j.day===job.day){job.payload.captures=(j.payload.captures||[]).concat(job.payload.captures||[]);await jobDel(j.id);}}
+  job.created=parisNow();await jobAdd(job);await showQueue();return flush(true);}
+function applyResult(job,res){const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
+  if(job.kind==='matin')st.sent.matin=job.created;
+  if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
+    st.sent.seance={ts:job.created,logRow:res.rows[0],chutesRows:res.rows.slice(1,1+nb),exRows:res.rows.slice(1+nb),links:prevL.concat(res.links||[]),texte:[prevT,...(res.texts||[])].filter(Boolean).join('\n---\n')};}
+  save(key,st);}
+function doneText(job,res){
+  if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées et relues (onglet Appli, ligne '+res.rows[0]+').';
+  if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive et notée dans le Sheet (onglet Appli, ligne '+res.appliRow+').'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
+  const nb=job.payload.nChutes||0,r=res.rows;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(r.length-1-nb>0?', '+(r.length-1-nb)+' ligne(s) dans Exercices':'')+'.\nLe coach la lira à sa prochaine relance ou quand tu lui écris.';}
+async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stopped=false;
+  try{for(const job of await jobsAll()){
+    try{const res=await api({action:job.kind==='matin'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
+    catch(e){lastErr=e instanceof NetErr?'':errText(e);if(!(e instanceof NetErr)){job.error=lastErr;await jobPut(job);}stopped=true;break;}}}
+  finally{flushing=false;}
+  if(sent.length)say(sent.join('\n\n'),'ok');
+  else if(fromSend&&stopped)say(lastErr?'Envoi refusé par le script Google : '+lastErr+'\nL\'envoi reste gardé sur le téléphone.':'Pas de réseau : c\'est gardé sur le téléphone. Ça partira tout seul dès que tu captes, appli ouverte.',lastErr?'err':'info');
+  if(sent.length&&!stopped)refreshPlans();
+  await showQueue();if(sent.length)render();}
+async function showQueue(){let js=[];try{js=await jobsAll();}catch(e){}
+  $('queue').innerHTML=js.length?'<div class="note info"><span>'+js.length+' envoi'+(js.length>1?'s':'')+' en attente'+(lastErr?' : '+esc(lastErr):(js.length>1?', ils partiront':', il partira')+' dès que tu captes')+'.</span><button type="button" id="retry">Réessayer</button></div>':'';}
+const b64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(blob);});
+async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i++;out.push({title:'Coach '+day+' '+(k==='capture'?(D.cap.type||'capture'):'séance')+' '+parisStamp().slice(11).replace(':','h')+(images[k].length>1?' ('+i+')':'')+'.jpg',b64:await b64(im.blob)});}return out;}
+// ---------- planning ----------
+const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
+let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
+async function refreshPlans(){const from=addDays(iso(new Date()),-3),to=addDays(iso(new Date()),14);
+  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:r.msgs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
+async function loadPlan(d){if(cache.from&&d>=cache.from&&d<=cache.to)return;
+  try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];save('coach:plans',cache);prefillMatin();render();}catch(e){}}
+const planOf=d=>cache.plans[d]||(cache.from&&d>=cache.from&&d<=cache.to?[]:undefined);
+function prefillMatin(){const mm=cache.matin?.[day];if(mm&&D.matin.forme==null&&D.matin.sommeil==null){if(mm.forme!=='')D.matin.forme=Number(mm.forme);if(mm.sommeil!=='')D.matin.sommeil=Number(mm.sommeil);persist();}}
+const curPlan=()=>{const p=planOf(day);if(!p||!p.length)return null;const ok=p.filter(x=>x.statut!=='Sauté');return (ok.length?ok:p)[(ok.length?ok:p).length-1];};
+function splitSteps(c){
+  const re=/(?:^|\s)(\d{1,2})\.\s+(?=[A-ZÀ-ÝÉ])/g;const cuts=[];let want=1,m;
+  while((m=re.exec(c))){if(Number(m[1])===want){cuts.push({n:m[1],at:m.index,start:m.index+m[0].length});want++;}}
+  const pre=(cuts.length?c.slice(0,cuts[0].at):c).trim();
+  const steps=cuts.map((k,i)=>{const body=c.slice(k.start,i+1<cuts.length?cuts[i+1].at:c.length).trim();let t=body.split(/\s:\s|:\s/)[0].trim();if(t.length>45)t=t.split(',')[0];return{n:k.n,title:t.length>70?t.slice(0,68)+'…':t,body};});
+  return{pre,steps};}
+function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?1:-1);const today=iso(new Date());
+  const mine=all.filter(m=>m.day===day);
+  const fresh=day===today?all.filter(m=>m.day!==day&&m.at&&m.at.slice(0,10)>=addDays(today,-1)):[];
+  const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'</div>';
+  $('coach').innerHTML=mine.concat(fresh).map(box).join('');}
+function renderPlan(){renderCoach();
+  const p=curPlan();$('dayl').textContent=nice(day)+(day===iso(new Date())?' · auj.':'');
+  if(planOf(day)===undefined){$('ptitle').textContent=navigator.onLine?'Chargement du planning…':'Planning pas encore gardé pour ce jour';$('pobj').textContent='';$('pdet').hidden=true;return;}
+  if(!p){$('ptitle').textContent='Rien de prévu ce jour';$('pobj').textContent='Tu peux quand même noter une séance.';$('pdet').hidden=true;return;}
+  $('ptitle').textContent=p.type+(p.duree?' · '+p.duree+' min':'')+(p.rpe?' · effort cible '+p.rpe+'/10':'');
+  $('pobj').textContent=p.obj;$('pdet').hidden=!p.cont;$('pcont').textContent=p.cont;}
+
+// ---------- UI helpers ----------
+const chips=(key,list,val,cls='')=>'<div class="chips'+(list.length>7?' scroll':'')+'">'+list.map(x=>'<button type="button" class="chip '+cls+'" data-k="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+(String(val)===String(x))+'">'+esc(x)+'</button>').join('')+'</div>';
+const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const numIn=(key,val,step=1,ph='')=>'<div class="num"><button type="button" data-dec="'+key+'" data-step="'+step+'" aria-label="moins">−</button><input type="number" inputmode="decimal" data-f="'+key+'" value="'+esc(val??'')+'" placeholder="'+esc(ph)+'"><button type="button" data-inc="'+key+'" data-step="'+step+'" aria-label="plus">+</button></div>';
+const fingers=(pfx,obj,autre)=>FINGERS.map(([k,l])=>'<div class="finger"><span>'+l+'</span>'+chips(pfx+'.'+k,R(0,10),obj[k]??'','hot')+'</div>').join('')+'<label class="l">Autre gêne (doigt, épaule, coude…)</label><input type="text" data-f="'+pfx+'Autre" value="'+esc(autre||'')+'" placeholder="Rien">';
+// path get/set on D
+const getP=p=>p.split('.').reduce((o,k)=>o?.[k],D);
+const setP=(p,v)=>{const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++){o[ks[i]]=o[ks[i]]??(/^\d+$/.test(ks[i+1])?[]:{});o=o[ks[i]];}o[ks.at(-1)]=v;persist();};
+
+function viewMatin(){const m=D.matin;
+  return '<section class="card"><h3>Ce matin</h3>'+
+  '<label class="l">Forme</label>'+chips('matin.forme',R(1,5),m.forme)+
+  '<label class="l">Sommeil</label>'+chips('matin.sommeil',R(1,5),m.sommeil)+'<div class="hint">1 = très mauvais, 5 = excellent</div></section>'+
+  '<section class="card"><h3>Gêne au réveil, sur 10</h3>'+fingers('matin.gene',m.gene,m.geneAutre)+'</section>'+
+  '<section class="card"><h3>Aujourd\'hui</h3><label class="l">Heure de grimpe prévue</label><div class="row"><input type="time" data-f="matin.heure" value="'+esc(m.heure)+'" style="max-width:9em"> '+chips('matin.repos',['Pas de grimpe'],m.repos?'Pas de grimpe':'')+'</div>'+
+  '<label class="l">Un mot pour le coach</label><textarea data-f="matin.note" placeholder="Facultatif">'+esc(m.note)+'</textarea>'+
+  (D.sent.matin?'<p class="hint">Déjà envoyé le '+esc(D.sent.matin)+'. Renvoyer ajoute une correction.</p>':'')+'</section>';}
+
+function viewSeance(){const s=D.seance,p=curPlan();let h='';
+  const typ=s.type||p?.type||'Bloc';
+  h+='<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
+  '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+'</section>';
+  if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
+    h+='<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
+    steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details><div class="tri">'+
+      [['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'" data-k="seance.steps.'+i+'.st" data-v="'+l+'" aria-pressed="'+(v.st===l)+'">'+l+'</button>').join('')+'</div>'+
+      (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'}).join('')+
+    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';}
+  const g=s.gain;
+  h+='<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
+  [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
+  '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
+  '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
+  h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?SALLE:BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
+    chips('seance.blocs.'+i+'.pl',PLANCHES,b.pl)+
+    '<input type="text" data-f="seance.blocs.'+i+'.nom" value="'+esc(b.nom||'')+'" placeholder="Nom du problème" style="margin-top:8px">'+
+    '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
+    '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
+    '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
+    (b.ok==='Non'?'<label class="l">Mouvement de chute</label><input type="text" data-f="seance.blocs.'+i+'.mvt" value="'+esc(b.mvt||'')+'" placeholder="Ex. dernier mouvement, jeté vers le plat">'+
+      '<label class="l">Cause</label>'+chips('seance.blocs.'+i+'.cause',CAUSES,b.cause)+
+      '<input type="text" data-f="seance.blocs.'+i+'.main" value="'+esc(b.main||'')+'" placeholder="Main et prise (facultatif)" style="margin-top:8px">':'')+'</div>'}).join('')+
+  '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
+'</section>';
+  h+='<section class="card"><h3>Bilan</h3><label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,p?.duree||'0')+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
+  '<label class="l">Effort de la séance, sur 10</label>'+chips('seance.effort',['3','4','5','5.5','6','6.5','7','7.5','8','8.5','9','10'],s.effort)+(p?.rpe?'<div class="hint">Cible : '+esc(p.rpe)+'/10</div>':'')+
+  '<label class="l">Meilleure perf du jour</label><input type="text" data-f="seance.perf" value="'+esc(s.perf)+'" placeholder="'+esc(bestGuess()||'Ex. Titan Fall 7A+ enchaîné')+'">'+
+  '<label class="l">Ressenti</label><textarea data-f="seance.ressenti" placeholder="Facultatif">'+esc(s.ressenti)+'</textarea></section>';
+  const m=D.matin;
+  h+='<section class="card"><h3>Gêne pendant et après, sur 10</h3>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>';
+  if(m.forme==null||m.sommeil==null)h+='<section class="card"><h3>Forme et sommeil du matin</h3><label class="l">Forme</label>'+chips('matin.forme',R(1,5),m.forme)+'<label class="l">Sommeil</label>'+chips('matin.sommeil',R(1,5),m.sommeil)+'</section>';
+  h+=capBlock('seance');
+  if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
+  return h;}
+function capBlock(k){return '<section class="card"><h3>'+(k==='seance'?'Capture (facultatif)':'Envoyer une capture')+'</h3>'+
+  (k==='capture'?'<label class="l">C\'est quoi ?</label>'+chips('cap.type',CAPTYPES,D.cap.type):'')+
+  '<label class="add" style="display:flex;align-items:center;justify-content:center;cursor:pointer">+ Choisir une ou plusieurs images<input type="file" accept="image/*" multiple data-file="'+k+'" hidden></label>'+
+  images[k].map((im,i)=>'<img class="thumb" alt="Capture '+(i+1)+'" src="'+im.url+'">').join('')+
+  (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
+  (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
+  '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
+function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+10:SALLE.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
+
+function render(){renderPlan();
+  ['matin','seance','capture'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
+  $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():capBlock('capture');
+  $('go').textContent=busy?'Envoi…':tab==='matin'?'Envoyer au coach':tab==='seance'?'Envoyer le compte rendu':'Envoyer la capture';
+  $('go').disabled=busy;}
+const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
+
+// ---------- events ----------
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){const k=b.dataset.k;let v=b.dataset.v;if(/^\d+(\.\d+)?$/.test(v)&&!k.endsWith('.cot'))v=Number(v);
+    if(k==='matin.repos'){D.matin.repos=!D.matin.repos;persist();render();return;}
+    setP(k,String(getP(k))===String(v)?null:v);render();return;}
+  if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const cur=Number(getP(k))||0;setP(k,Math.max(0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
+  if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
+  if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
+  if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
+  if(b.id==='prev'||b.id==='next'){const d=fromIso(day);d.setDate(d.getDate()+(b.id==='next'?1:-1));day=iso(d);loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');render();prefillMatin();render();loadPlan(day);return;}
+  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();return;}
+  if(b.id==='go'){submit();}
+});
+document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
+document.addEventListener('change',async e=>{const k=e.target.dataset?.file;if(!k)return;
+  for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
+  render();});
+async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
+  const sc=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));URL.revokeObjectURL(url);
+  return{blob,url:URL.createObjectURL(blob),name:(file.name||'capture').replace(/\.[^.]+$/,'')};}
+
+// ---------- build rows ----------
+const geneTxt=(o,autre)=>{const parts=FINGERS.map(([k,l])=>o[k]!=null&&o[k]!==''?l.toLowerCase()+' '+o[k]+'/10':null).filter(Boolean);return (parts.length?parts.join(', '):'non donnée')+(autre?' ; autre : '+autre:'');};
+const maxGene=o=>{const v=FINGERS.map(([k])=>o[k]).filter(x=>x!=null&&x!=='');return v.length?Math.max(...v.map(Number)):'';};
+function blocTxt(b){return (b.nom||'Problème sans nom')+(b.cot?' '+b.cot:'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':''):'enchaîné ?');}
+function gainList(){const g=D.seance.gain,out=[];
+  const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
+  f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
+  const b=g.bas;if(b&&(b.kg||b.s||b.r))out.push({ex:'Bloc à soulever',s:b.s||'',r:b.r?b.r+' s':'',kg:b.kg||'',v:b.v||''});return out;}
+
+// ---------- submit ----------
+async function submit(){if(busy)return;busy=true;render();say('Envoi…');
+  try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else await sendCapture();}
+  catch(e){say(errText(e)+"\nRien n'est perdu : ton brouillon reste sur ce téléphone.",'err');}
+  busy=false;render();}
+async function sendMatin(){const m=D.matin;
+  const det=(m.repos?'Pas de grimpe prévue aujourd\'hui. ':'')+(m.note?'Note : '+m.note:'');
+  await enqueue({kind:'matin',day,payload:{items:[{tab:'Appli',values:[parisStamp(),day,'Matin',m.forme??'',m.sommeil??'',txt('Réveil : '+geneTxt(m.gene,m.geneAutre)),m.repos?'Pas de grimpe':txt(m.heure||''),txt(det),'','','']}]}});}
+async function sendCapture(){if(!images.capture.length)throw{message:'choisis d\'abord une image'};
+  const caps=await capsPayload('capture');
+  const job={kind:'capture',day,payload:{captures:caps,appli:[parisStamp(),day,'Capture'+(D.cap.type?' : '+D.cap.type:''),'','','','',txt(D.cap.note||''),'','','']}};
+  images.capture=[];D.cap={type:'',note:''};persist();render();await enqueue(job);}
+async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=parisNow();
+  const prev=D.sent.seance||{};
+  const steps=p&&p.cont?splitSteps(p.cont).steps:[];
+  const stTxt=steps.map((st,i)=>{const v=s.steps[i]||{};return st.n+'. '+st.title+' : '+(v.st?v.st.toLowerCase():'non précisé')+(v.note?' ('+v.note+')':'');}).join(' ; ');
+  const gl=gainList();
+  const D_=(p?'Séance prévue : '+p.obj+' ('+(p.duree||'?')+' min, '+(p.rpe||'?')+'/10). ':'Séance hors planning. ')+
+    (stTxt?'Réalisée (appli) : '+stTxt+'. ':'')+
+    (gl.length?'Complément : '+gl.map(x=>x.ex+' '+(x.kg?x.kg+' kg ':'')+(x.s?x.s+' x ':'')+x.r+(x.v?' ('+x.v+')':'')).join(', ')+'. ':'')+
+    (s.blocs.length?'Blocs : '+s.blocs.map(blocTxt).join(' ; ')+'.':'');
+  const allDone=steps.length&&steps.every((_,i)=>s.steps[i]?.st==='Fait');
+  const suivie=!p?'Hors plan':allDone?'Oui':'Adaptée';
+  const lieu=s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);
+  const K='Saisi via l\'appli le '+stamp+' (Paris).'+(s.ressenti?' Ressenti : '+s.ressenti+'.':'')+(m.note?' Note du matin : '+m.note+'.':'')+(prev.links?.length?' Capture : '+prev.links.join(' ')+'.':'')+(prev.texte?' Texte de la capture : '+prev.texte:'');
+  const I='Réveil : '+geneTxt(m.gene,m.geneAutre)+'. Pendant et après : '+geneTxt(s.gene,s.geneAutre)+'.';
+  const items=[{tab:'Logbook',row:prev.logRow||null,guardCol:11,formula:{col:13,text:'=IF(OR(E#="",F#=""),"",E#*F#)'},
+    values:[day,s.type||p?.type||'Bloc',txt(lieu),txt(D_),s.duree===''?'':Number(s.duree),s.effort==null?'':Number(s.effort),m.forme??'',m.sommeil??'',txt(I),txt(s.perf||bestGuess()||'Non précisée'),txt(K),suivie]}];
+  s.blocs.forEach((b,i)=>items.push({tab:'Chutes',row:(prev.chutesRows||[])[i]||null,guardCol:11,
+    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(b.cot||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.']}));
+  gl.forEach((x,i)=>items.push({tab:'Exercices',row:(prev.exRows||[])[i]||null,guardCol:9,
+    values:[day,txt(x.ex),txt(x.v||''),x.kg===''?'':Number(x.kg),x.s===''?'':Number(x.s),txt(String(x.r||'')),'','','Saisi via l\'appli le '+stamp+'.']}));
+  const caps=await capsPayload('seance');
+  const job={kind:'seance',day,prevLinks:prev.links||[],prevTexte:prev.texte||'',payload:{items,nChutes:s.blocs.length,captures:caps,
+    appli:[parisStamp(),day,'Séance','','',txt('Pendant et après : '+geneTxt(s.gene,s.geneAutre)),'','','','','']}};
+  images.seance=[];render();await enqueue(job);}
+
+// ---------- boot ----------
+function showSetup(){const c=cfg();$('cfgurl').value=c.url||'';$('cfgsec').value=c.secret||'';$('cfgsal').value=c.salles||'';$('setup').hidden=false;}
+$('cfgsave').addEventListener('click',async()=>{const url=$('cfgurl').value.trim(),secret=$('cfgsec').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){$('cfgmsg').textContent="L'adresse doit ressembler à https://script.google.com/macros/s/…/exec";return;}
+  if(!secret){$('cfgmsg').textContent='Colle le code secret.';return;}
+  save('coach:cfg',{url,secret,salles:$('cfgsal').value.trim()});$('cfgmsg').textContent='Test…';
+  try{await api({action:'plans',from:iso(new Date()),to:iso(new Date())});$('setup').hidden=true;say('Appli réglée, le script Google répond.','ok');refreshPlans();}
+  catch(e){if(e instanceof NetErr){$('setup').hidden=true;say('Réglage gardé. Pas de réseau pour tester : ce sera vérifié au prochain envoi.','info');}else $('cfgmsg').textContent='Le script répond mal : '+errText(e);}});
+document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
+loadDay();prefillMatin();render();showQueue();
+if(!cfg().url)showSetup();else{refreshPlans();flush(false);}
+addEventListener('online',()=>{flush(false);refreshPlans();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg().url){flush(false);if(!cache.at||cache.from>addDays(iso(new Date()),-3))refreshPlans();}});
+setInterval(async()=>{try{if((await jobsAll()).length)flush(false);}catch(e){}},45000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
