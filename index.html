@@ -54,6 +54,11 @@ textarea{min-height:70px;resize:vertical}
 .num input{width:58px;text-align:center;padding:10px 4px}
 .row.g{flex-wrap:nowrap;gap:6px}.row.g>span{flex:none}
 #pcont{font-size:15px;line-height:1.5;color:#dfe7f3;margin-top:6px}.ppre{margin:6px 0 4px;color:var(--mute);font-style:italic}.pstep{border-top:1px solid var(--line);padding:10px 0}.pstep b{display:block;color:#fff;margin-bottom:4px}
+.more{margin-top:8px;background:none;border:0;color:var(--acc);font:600 15px Barlow,sans-serif;padding:6px 0;cursor:pointer}
+.wkh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}.wkh h3{margin:0;font-size:18px;text-align:center}.wkb{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;color:var(--ink);font:700 22px Barlow,sans-serif;cursor:pointer;flex:none}
+.wd{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 6px;color:var(--ink);font:16px Barlow,sans-serif;cursor:pointer}
+.wd b{display:block;font-size:17px}.wdd{display:block;font-size:13px;color:var(--mute)}.wdd::first-letter{text-transform:uppercase}.wds{display:block;font-size:14px;color:var(--mute)}
+.wd.rest b{color:var(--mute);font-weight:600}.wd.today{border-left:4px solid var(--acc);padding-left:10px}.wd.sel{background:#ffffff0d;border-radius:8px}.wd.mute b{font-weight:400;color:var(--mute)}
 .step{border-top:1px solid var(--line);padding:10px 0}
 .step:first-of-type{border-top:0}
 .step b{display:block}
@@ -103,6 +108,7 @@ textarea{min-height:70px;resize:vertical}
   <button role="tab" id="t-matin" aria-selected="true">Matin</button>
   <button role="tab" id="t-seance" aria-selected="false">Séance</button>
   <button role="tab" id="t-capture" aria-selected="false">Capture</button>
+  <button role="tab" id="t-semaine" aria-selected="false">Semaine</button>
 </div></nav>
 <div id="queue"></div>
 <div id="msg"></div>
@@ -110,6 +116,7 @@ textarea{min-height:70px;resize:vertical}
 <div id="v-matin"></div>
 <div id="v-seance" hidden></div>
 <div id="v-capture" hidden></div>
+<div id="v-semaine" hidden></div>
 </main>
 <div id="setup" hidden><div>
   <h2>Réglage de l'appli</h2>
@@ -129,7 +136,16 @@ const TYPES=['Bloc','Technique','Poutre','Renforcement','Voie','Endurance','Ext�
 const LIEUX_=()=>{const l=(cfg().salles||'').split(',').map(x=>x.trim()).filter(Boolean);return (l.length?l:['Ma salle']).concat(['Autre']);};
 const PLANCHES=['Moonboard 2024 à 40°','Kilter','Spray wall','Salle','Extérieur'];
 const BOARD=['6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A'];
-const SALLE=['Niveau 5','Niveau 6','Niveau 7','Niveau 8'];
+const GRADES={
+  'Chiffres (niveau 1, 2, 3…)':Array.from({length:10},(_,i)=>'Niveau '+(i+1)),
+  'Fontainebleau (6A, 6B…)':['4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B'],
+  'V (V0, V1…)':['VB','V0','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10','V11','V12'],
+  'Couleurs':['Blanc','Jaune','Orange','Vert','Bleu','Rouge','Violet','Rose','Noir','Gris','Marron']};
+const GDEF='Chiffres (niveau 1, 2, 3…)';
+const gradeOf=lieu=>{const g=load('coach:grades')||{};return GRADES[g[lieu]]?g[lieu]:GDEF;};
+const setGrade=(lieu,sys)=>{const g=load('coach:grades')||{};g[lieu]=sys;save('coach:grades',g);};
+const curLieu=()=>{const s=D.seance;return s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);};
+const SALLE=GRADES[GDEF];
 const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Peau','Tête'];
 const CAPTYPES=['Moonboard ou Kilter','Garmin sommeil','Garmin activité','Autre'];
 const $=id=>document.getElementById(id);
@@ -208,7 +224,7 @@ async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i+
 // ---------- planning ----------
 const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
 let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
-async function refreshPlans(){const from=addDays(iso(new Date()),-3),to=addDays(iso(new Date()),14);
+async function refreshPlans(){const from=addDays(iso(new Date()),-7),to=addDays(iso(new Date()),14);
   try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:r.msgs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
 async function loadPlan(d){if(cache.from&&d>=cache.from&&d<=cache.to)return;
   try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];save('coach:plans',cache);prefillMatin();render();}catch(e){}}
@@ -225,7 +241,9 @@ function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?
   const mine=all.filter(m=>m.day===day);
   const fresh=day===today?all.filter(m=>m.day!==day&&m.at&&m.at.slice(0,10)>=addDays(today,-1)):[];
   const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'</div>';
-  $('coach').innerHTML=mine.concat(fresh).map(box).join('');}
+  const list=mine.concat(fresh).sort((a,b)=>a.at<b.at?1:-1);
+  $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?'Afficher seulement le dernier':'Afficher les '+(list.length-1)+' autres messages')+'</button>':'');}
+let allMsgs=false;
 function renderPlan(){renderCoach();
   const p=curPlan();$('dayl').textContent=nice(day)+(day===iso(new Date())?' · auj.':'');
   if(planOf(day)===undefined){$('ptitle').textContent=navigator.onLine?'Chargement du planning…':'Planning pas encore gardé pour ce jour';$('pobj').textContent='';$('pdet').hidden=true;return;}
@@ -263,7 +281,8 @@ function viewMatin(){const m=D.matin;
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
   h+='<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
-  '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+'</section>';
+  '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
+  '<label class="l" for="gradesel">Cotation de cette salle</label><select id="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+'</section>';
   if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
     h+='<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
     steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details><div class="tri">'+
@@ -276,7 +295,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
   h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?SALLE:BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?GRADES[gradeOf(curLieu())]:BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
     chips('seance.blocs.'+i+'.pl',PLANCHES,b.pl)+
     '<input type="text" data-f="seance.blocs.'+i+'.nom" value="'+esc(b.nom||'')+'" placeholder="Nom du problème" style="margin-top:8px">'+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
@@ -304,11 +323,27 @@ function capBlock(k){return '<section class="card"><h3>'+(k==='seance'?'Capture 
   (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
   (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
   '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
-function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+10:SALLE.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
+function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=GRADES[gradeOf(curLieu())];const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
+
+const monday=d=>{const x=fromIso(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return iso(x);};
+function viewWeek(){const m=monday(day),today=iso(new Date());const days=Array.from({length:7},(_,i)=>addDays(m,i));
+  const rows=days.map(d=>{const p=planOf(d);let main,sub='',cls='wd';
+    if(p===undefined){main='Pas encore chargé';cls+=' mute';}
+    else{const ok=p.filter(x=>x.statut!=='Sauté');const q=(ok.length?ok:p);
+      if(!q.length||q.every(x=>/Repos/.test(x.type))){main='Repos';sub=q[0]?.obj||'';cls+=' rest';}
+      else{main=q.map(x=>x.type+(x.duree?' · '+x.duree+' min':'')+(x.rpe?' · '+x.rpe+'/10':'')).join(' + ');sub=q.map(x=>x.obj).join(' / ');}
+      const st=p.map(x=>x.statut).filter(x=>x&&x!=='Prévu');if(st.length)main+=' · '+st.join(', ');}
+    if(d===today)cls+=' today';if(d===day)cls+=' sel';
+    return '<button type="button" class="'+cls+'" data-goday="'+d+'"><span class="wdd">'+esc(nice(d))+(d===today?' · auj.':'')+'</span><b>'+esc(main)+'</b>'+(sub?'<span class="wds">'+esc(sub)+'</span>':'')+'</button>';}).join('');
+  return '<section class="card"><div class="wkh"><button type="button" class="wkb" data-wk="-7" aria-label="Semaine d\'avant">‹</button><h3>Semaine du '+esc(nice(m))+'</h3><button type="button" class="wkb" data-wk="7" aria-label="Semaine suivante">›</button></div>'+rows+
+    '<p class="hint">Touche un jour pour l\'ouvrir. Le planning vient du Sheet ; le coach le met à jour.</p></section>';}
+async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==undefined&&planOf(e)!==undefined)return;if(!navigator.onLine)return;
+  try{const r=await api({action:'plans',from:m,to:e});for(let i=0;i<7;i++){const d=addDays(m,i);cache.plans[d]=(r.plans||{})[d]||[];}save('coach:plans',cache);render();}catch(err){}}
 
 function render(){renderPlan();
-  ['matin','seance','capture'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
-  $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():capBlock('capture');
+  ['matin','seance','capture','semaine'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
+  $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():capBlock('capture');
+  document.querySelector('.send').hidden=tab==='semaine';
   $('go').textContent=busy?'Envoi…':tab==='matin'?'Envoyer au coach':tab==='seance'?'Envoyer le compte rendu':'Envoyer la capture';
   $('go').disabled=busy;}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
@@ -323,11 +358,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
   if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
   if(b.id==='prev'||b.id==='next'){const d=fromIso(day);d.setDate(d.getDate()+(b.id==='next'?1:-1));day=iso(d);loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');render();prefillMatin();render();loadPlan(day);return;}
-  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();return;}
+  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();if(tab==='semaine')loadRange();return;}
+  if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
+  if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();return;}
+  if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');prefillMatin();render();window.scrollTo(0,0);return;}
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('change',async e=>{const k=e.target.dataset?.file;if(!k)return;
+document.addEventListener('change',async e=>{if(e.target.id==='gradesel'){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
   for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
   render();});
 async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
