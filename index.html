@@ -167,7 +167,7 @@ const setMax=(lieu,n)=>{const g=load('coach:gmax')||{};g[lieu]=n;save('coach:gma
 const gradeList=lieu=>{const sys=gradeOf(lieu);return sys===GDEF?Array.from({length:maxOf(lieu)},(_,i)=>'Niveau '+(i+1)):GRADES[sys];};
 const SALLE=GRADES[GDEF];
 const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Plus assez de force pour enchaîner','Prise ratée (précision)','Mauvaise méthode','Peur, engagement','Peau','Tête'];
-const STYLES=['Dalle','Dévers','Toit','Réglettes','Plats','Pinces','Trous','Bacs','Compression','Tension de pied','Coordo','Jeté'];
+const STYLES=['Dalle','Dévers','Toit','Réglettes','Plats','Pinces','Bacs','Compression','Épaule','Technique','Tension de pied','Talon','Pointe','Coordo','Jeté'];
 const CAPTYPES=['Moonboard ou Kilter','Garmin sommeil','Garmin activité','Autre'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -227,11 +227,11 @@ function coachLine(res){const c=res.coach;if(c==='ok'){watchUntil=Date.now()+12*
 let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityState==='visible'&&navigator.onLine)refreshPlans();},60e3);
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
-  if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours (marqué « Démonté », onglet Blocs en cours, ligne '+res.rows[0]+').';
-  if(job.kind==='question')return 'Message enregistré et relu (onglet Discussion, ligne '+res.rows[0]+').';
-  if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées et relues (onglet Appli, ligne '+res.rows[0]+').';
-  if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive et notée dans le Sheet (onglet Appli, ligne '+res.appliRow+').'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
-  const nb=job.payload.nChutes||0,r=res.rows,nx=job.payload.nEx??(r.length-1-nb),nl=r.length-1-nb-nx;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(nx>0?', '+nx+' ligne(s) dans Exercices':'')+(nl>0?', '+nl+' ligne(s) dans Blocs en cours':'')+'.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
+  if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
+  if(job.kind==='question')return 'Message envoyé.';
+  if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées.';
+  if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive.'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
+  return 'Séance du '+nice(job.day)+' enregistrée.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
 async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stopped=false;
   try{for(const job of await jobsAll()){
     try{const res=await api({action:job.kind==='matin'||job.kind==='blocmaj'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
