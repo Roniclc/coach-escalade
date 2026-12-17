@@ -282,7 +282,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
   h+='<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
   '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
-  '<label class="l" for="gradesel">Cotation de cette salle</label><select id="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+'</section>';
+  '<label class="l" for="gradesel">Cotation de cette salle</label><select id="gradesel" class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+'</section>';
   if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
     h+='<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
     steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details><div class="tri">'+
@@ -298,6 +298,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?GRADES[gradeOf(curLieu())]:BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
     chips('seance.blocs.'+i+'.pl',PLANCHES,b.pl)+
     '<input type="text" data-f="seance.blocs.'+i+'.nom" value="'+esc(b.nom||'')+'" placeholder="Nom du problème" style="margin-top:8px">'+
+    (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>':'')+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
     '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
@@ -365,7 +366,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('change',async e=>{if(e.target.id==='gradesel'){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
+document.addEventListener('change',async e=>{if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
   for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
   render();});
 async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
