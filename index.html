@@ -35,7 +35,7 @@ header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset
 .plan summary{cursor:pointer;color:var(--sky);min-height:32px}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 nav div{display:flex;max-width:720px;margin:0 auto}
-nav button{flex:1;height:52px;border:0;background:none;color:var(--mute);font:600 15px Barlow,sans-serif;padding:0 2px;border-bottom:3px solid transparent}
+nav button{flex:1 1 auto;height:52px;border:0;background:none;color:var(--mute);font:600 13.5px Barlow,sans-serif;padding:0;letter-spacing:-.1px;border-bottom:3px solid transparent}
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 
 .feed{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
@@ -99,6 +99,15 @@ textarea{min-height:70px;resize:vertical}
 .chips.multi .chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#14213d}
 .chrono{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.chrono button{height:44px;border-radius:12px;border:1.5px solid var(--acc);background:none;color:var(--ink);font:600 16px Barlow,sans-serif;padding:0 14px}
 .encours{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.encours:first-of-type{border-top:0}
+.card details.capd{font-size:inherit;color:inherit;margin:0}
+.capd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:32px}
+.capd>summary::-webkit-details-marker{display:none}
+.capd>summary h3{margin:0}
+.capd>summary::after{content:'▸';color:var(--mute);font-size:18px;transition:transform .15s}
+.capd[open]>summary::after{transform:rotate(90deg)}
+.capd[open]>summary{margin-bottom:8px}
+.encours>span{flex:1;min-width:0}
+.encours>button{flex:none;white-space:nowrap;padding:0 0 0 4px}
 #queue{max-width:720px;margin:10px auto 0;padding:0 12px}
 #queue .note{display:flex;gap:10px;align-items:center;justify-content:space-between}
 #queue button{flex:none;height:40px;border-radius:10px;border:0;background:var(--ink);color:var(--card);font:600 15px Barlow,sans-serif;padding:0 12px}
@@ -121,8 +130,8 @@ textarea{min-height:70px;resize:vertical}
 <nav><div role="tablist">
   <button role="tab" id="t-matin" aria-selected="true">Matin</button>
   <button role="tab" id="t-seance" aria-selected="false">Séance</button>
-  <button role="tab" id="t-capture" aria-selected="false">Capture</button>
   <button role="tab" id="t-semaine" aria-selected="false">Semaine</button>
+  <button role="tab" id="t-blocs" aria-selected="false">Blocs</button>
   <button role="tab" id="t-discussion" aria-selected="false">Discussion</button>
 </div></nav>
 <div id="queue"></div>
@@ -130,8 +139,8 @@ textarea{min-height:70px;resize:vertical}
 <main>
 <div id="v-matin"></div>
 <div id="v-seance" hidden></div>
-<div id="v-capture" hidden></div>
 <div id="v-semaine" hidden></div>
+<div id="v-blocs" hidden></div>
 <div id="v-discussion" hidden></div>
 </main>
 <div id="setup" hidden><div>
@@ -192,7 +201,7 @@ const blank=()=>({matin:{forme:null,sommeil:null,gene:{},autre:'',heure:'',repos
   cap:{type:'',note:''},sent:{}});
 const loadDay=()=>{D=load('coach:'+day)||blank();D.seance.blocs=D.seance.blocs||[];};
 const persist=()=>save('coach:'+day,D);
-let images={seance:[],capture:[]}, readings={seance:'',capture:''};
+let images={seance:[],capture:[],matin:[]}, readings={seance:'',capture:'',matin:''};
 
 // ---------- serveur (script Google) ----------
 const cfg=()=>load('coach:cfg')||{};
@@ -245,7 +254,7 @@ async function showQueue(){let js=[];try{js=await jobsAll();}catch(e){}
   const pq=js.filter(j=>j.kind==='question');const ch=pq.length!==pendingQ.length;pendingQ=pq;if(ch&&tab==='discussion'&&!busy)render();
   $('queue').innerHTML=js.length?'<div class="note info"><span>'+js.length+' envoi'+(js.length>1?'s':'')+' en attente'+(lastErr?' : '+esc(lastErr):(js.length>1?', ils partiront':', il partira')+' dès que tu captes')+'.</span><button type="button" id="retry">Réessayer</button></div>':'';}
 const b64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(blob);});
-async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i++;out.push({title:'Coach '+day+' '+(k==='capture'?(D.cap.type||'capture'):'séance')+' '+parisStamp().slice(11).replace(':','h')+(images[k].length>1?' ('+i+')':'')+'.jpg',b64:await b64(im.blob)});}return out;}
+async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i++;out.push({title:'Coach '+day+' '+(k==='capture'?(D.cap.type||'capture'):k==='matin'?'matin':'séance')+' '+parisStamp().slice(11).replace(':','h')+(images[k].length>1?' ('+i+')':'')+'.jpg',b64:await b64(im.blob)});}return out;}
 // ---------- discussion ----------
 let chatDraft=localStorage.getItem('coach:chatdraft')||'',pendingQ=[];
 function feedHtml(){const rows=(cache.chat||[]).slice();
@@ -308,6 +317,11 @@ const dureeOf=()=>{const s=D.seance;return s.duree!==''&&s.duree!=null?Number(s.
 const hhmm=n=>n>=60?Math.floor(n/60)+' h '+pad(n%60):n+' min';
 const placeOf=b=>b.pl==='Salle'?curLieu():(b.pl||'');
 const enCours=place=>(cache.blocs||[]).filter(x=>x.lieu===place&&!(D.sent.done||[]).includes(x.row));
+function viewBlocs(){const done=D.sent.done||[];const all=(cache.blocs||[]).filter(x=>!done.includes(x.row));
+  if(!all.length)return '<section class="card"><h3>Blocs en cours</h3><p class="hint">Aucun bloc en cours. Quand tu envoies une séance avec un bloc pas enchaîné, il arrive ici. La prochaine fois, dans l\'onglet Séance, ajoute un bloc et choisis « Déjà essayé » pour le reprendre.</p></section>';
+  const lieux=[...new Set(all.map(x=>x.lieu||'Sans lieu'))];
+  return lieux.map(l=>'<section class="card"><h3>'+esc(l)+'</h3>'+all.filter(x=>(x.lieu||'Sans lieu')===l).map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+(x.last?' · dernier essai '+esc(/^\d{4}-\d\d-\d\d$/.test(x.last)?nice(x.last):x.last):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'</section>').join('')+
+  '<p class="hint">Pour noter un nouvel essai, va dans Séance, ajoute un bloc et choisis « Déjà essayé ». Un bloc enchaîné sort de la liste tout seul.</p>';}
 function missingSeance(){const s=D.seance,out=[];
   if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!s.echauf)out.push('échauffement');
   if(!s.noGene&&FINGERS.some(([k])=>s.gene[k]==null||s.gene[k]===''))out.push('gêne aux doigts (ou « Aucune gêne »)');
@@ -326,8 +340,9 @@ function viewMatin(){const m=D.matin;
   '<label class="l">Sommeil</label>'+chips('matin.sommeil',R(1,5),m.sommeil)+'<div class="hint">1 = très mauvais, 5 = excellent</div></section>'+
   '<section class="card"><h3>Gêne au réveil, sur 10</h3>'+fingers('matin.gene',m.gene,m.geneAutre)+'</section>'+
   '<section class="card"><h3>Aujourd\'hui</h3><label class="l">Heure de grimpe prévue</label><div class="row"><input type="time" data-f="matin.heure" value="'+esc(m.heure)+'" style="max-width:9em"> '+chips('matin.repos',['Pas de grimpe'],m.repos?'Pas de grimpe':'')+'</div>'+
-  '<label class="l">Un mot pour le coach</label><textarea data-f="matin.note" placeholder="Facultatif">'+esc(m.note)+'</textarea>'+
-  (D.sent.matin?'<p class="hint">Déjà envoyé le '+esc(D.sent.matin)+'. Renvoyer ajoute une correction.</p>':'')+'</section>';}
+  '<label class="l">Un mot pour le coach</label><textarea data-f="matin.note" placeholder="Facultatif">'+esc(m.note)+'</textarea></section>'+
+  capBlock('matin','Ex. score de sommeil Garmin, variabilité cardiaque.')+
+  (D.sent.matin?'<p class="hint">Déjà envoyé le '+esc(D.sent.matin)+'. Renvoyer ajoute une correction.</p>':'');}
 
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
@@ -346,8 +361,6 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
-  const ec=enCours(curLieu());
-  if(ec.length)h+='<section class="card"><h3>Blocs en cours à '+esc(curLieu())+'</h3>'+ec.map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'<p class="hint">Pour noter un essai, ajoute un bloc ci-dessous et choisis « Déjà essayé ».</p></section>';
   h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
   s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
     chips(P+'pl',PLANCHES,b.pl)+
@@ -384,13 +397,14 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
   return h;}
-function capBlock(k){return '<section class="card"><h3>'+(k==='seance'?'Capture (facultatif)':'Envoyer une capture')+'</h3>'+
-  (k==='capture'?'<label class="l">C\'est quoi ?</label>'+chips('cap.type',CAPTYPES,D.cap.type):'')+
+const capOpen={};
+function capBlock(k,tip){const open=capOpen[k]||images[k].length>0;
+  return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>Capture (facultatif)'+(images[k].length?' · '+images[k].length+' image'+(images[k].length>1?'s':''):'')+'</h3></summary>'+
+  (tip?'<p class="hint">'+tip+'</p>':'')+
   '<label class="add" style="display:flex;align-items:center;justify-content:center;cursor:pointer">+ Choisir une ou plusieurs images<input type="file" accept="image/*" multiple data-file="'+k+'" hidden></label>'+
   images[k].map((im,i)=>'<img class="thumb" alt="Capture '+(i+1)+'" src="'+im.url+'">').join('')+
   (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
-  (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
-  '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
+  '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></details></section>';}
 function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=gradeList(curLieu());const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(cotOf(b)?' '+cotOf(b):'')+' enchaîné ('+(b.pl||'')+')';}
 
 const monday=d=>{const x=fromIso(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return iso(x);};
@@ -409,10 +423,10 @@ async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==und
   try{const r=await api({action:'plans',from:m,to:e});for(let i=0;i<7;i++){const d=addDays(m,i);cache.plans[d]=(r.plans||{})[d]||[];}save('coach:plans',cache);render();}catch(err){}}
 
 function render(){renderPlan();
-  ['matin','seance','capture','semaine','discussion'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
-  if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='discussion'?viewChat():capBlock('capture');
+  ['matin','seance','semaine','blocs','discussion'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
+  if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
-  document.querySelector('.send').hidden=tab==='semaine';
+  document.querySelector('.send').hidden=tab==='semaine'||tab==='blocs';
   $('go').textContent=busy?'Envoi…':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
   $('go').disabled=busy;const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
@@ -432,15 +446,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
   if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
-  if(b.id==='prev'||b.id==='next'){const d=fromIso(day);d.setDate(d.getDate()+(b.id==='next'?1:-1));day=iso(d);loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');render();prefillMatin();render();loadPlan(day);return;}
-  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();if(tab==='semaine')loadRange();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
+  if(b.id==='prev'||b.id==='next'){const d=fromIso(day);d.setDate(d.getDate()+(b.id==='next'?1:-1));day=iso(d);loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');render();prefillMatin();render();loadPlan(day);return;}
+  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();return;}
-  if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');prefillMatin();render();window.scrollTo(0,0);return;}
+  if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);return;}
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');prefillMatin();render();loadPlan(day);}return;}
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k)capOpen[k]=e.target.open;},true);
+document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
     if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
     persist();render();return;}
@@ -474,7 +489,10 @@ async function submit(){if(busy)return;if(tab==='seance'){const m=missingSeance(
   busy=false;render();}
 async function sendMatin(){const m=D.matin;
   const det=(m.repos?'Pas de grimpe prévue aujourd\'hui. ':'')+(m.note?'Note : '+m.note:'');
-  await enqueue({kind:'matin',day,payload:{items:[{tab:'Appli',values:[parisStamp(),day,'Matin',m.forme??'',m.sommeil??'',txt('Réveil : '+geneTxt(m.gene,m.geneAutre)),m.repos?'Pas de grimpe':txt(m.heure||''),txt(det),'','','']}]}});}
+  const jobs=[{kind:'matin',day,payload:{items:[{tab:'Appli',values:[parisStamp(),day,'Matin',m.forme??'',m.sommeil??'',txt('Réveil : '+geneTxt(m.gene,m.geneAutre)),m.repos?'Pas de grimpe':txt(m.heure||''),txt(det),'','','']}]}}];
+  if(images.matin.length){const caps=await capsPayload('matin');images.matin=[];
+    jobs.push({kind:'capture',day,payload:{captures:caps,appli:[parisStamp(),day,'Capture : Matin','','','','',txt(m.note?'Note du matin : '+m.note:''),'','','']}});}
+  for(const job of jobs){job.created=parisNow();await jobAdd(job);}await showQueue();return flush(true);}
 async function sendCapture(){if(!images.capture.length)throw{message:'choisis d\'abord une image'};
   const caps=await capsPayload('capture');
   const job={kind:'capture',day,payload:{captures:caps,appli:[parisStamp(),day,'Capture'+(D.cap.type?' : '+D.cap.type:''),'','','','',txt(D.cap.note||''),'','','']}};
