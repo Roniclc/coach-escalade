@@ -93,6 +93,12 @@ textarea{min-height:70px;resize:vertical}
 .thumb{max-width:100%;max-height:220px;border-radius:10px;margin-top:8px;display:block}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
+.dlab{position:relative;display:inline-block}.dlab input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;border:0}
+#need{margin:0 0 6px;font-size:14px;color:var(--acc);font-weight:600}
+.send button.off{opacity:.55}
+.chips.multi .chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#14213d}
+.chrono{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.chrono button{height:44px;border-radius:12px;border:1.5px solid var(--acc);background:none;color:var(--ink);font:600 16px Barlow,sans-serif;padding:0 14px}
+.encours{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.encours:first-of-type{border-top:0}
 #queue{max-width:720px;margin:10px auto 0;padding:0 12px}
 #queue .note{display:flex;gap:10px;align-items:center;justify-content:space-between}
 #queue button{flex:none;height:40px;border-radius:10px;border:0;background:var(--ink);color:var(--card);font:600 15px Barlow,sans-serif;padding:0 12px}
@@ -106,7 +112,7 @@ textarea{min-height:70px;resize:vertical}
 <body>
 <header>
   <div class="top"><h1 id="ttl">Coach</h1>
-    <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><span id="dayl">…</span><button id="next" aria-label="Jour suivant">›</button></div>
+    <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><label class="dlab" title="Choisir une date"><span id="dayl">…</span><input type="date" id="dpick" aria-label="Choisir une date"></label><button id="next" aria-label="Jour suivant">›</button></div>
   </div>
   <div class="plan" id="plan"><div class="meta">Séance prévue</div><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
     <div id="coach"></div>
@@ -137,7 +143,7 @@ textarea{min-height:70px;resize:vertical}
   <button type="button" id="cfgsave">Enregistrer</button>
   <p id="cfgmsg" class="hint"></p>
 </div></div>
-<div class="send"><div><button id="go">Envoyer au coach</button></div></div>
+<div class="send"><div><p id="need" hidden></p><button id="go">Envoyer au coach</button></div></div>
 
 <script>
 {
@@ -160,7 +166,8 @@ const maxOf=lieu=>{const g=load('coach:gmax')||{};return Number(g[lieu])||10;};
 const setMax=(lieu,n)=>{const g=load('coach:gmax')||{};g[lieu]=n;save('coach:gmax',g);};
 const gradeList=lieu=>{const sys=gradeOf(lieu);return sys===GDEF?Array.from({length:maxOf(lieu)},(_,i)=>'Niveau '+(i+1)):GRADES[sys];};
 const SALLE=GRADES[GDEF];
-const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Peau','Tête'];
+const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Plus assez de force pour enchaîner','Prise ratée (précision)','Mauvaise méthode','Peur, engagement','Peau','Tête'];
+const STYLES=['Dalle','Dévers','Toit','Réglettes','Plats','Pinces','Trous','Bacs','Compression','Tension de pied','Coordo','Jeté'];
 const CAPTYPES=['Moonboard ou Kilter','Garmin sommeil','Garmin activité','Autre'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -208,10 +215,11 @@ let flushing=false,lastErr='';
 async function enqueue(job){
   if(job.kind==='seance'){for(const j of await jobsAll())if(j.kind==='seance'&&j.day===job.day){job.payload.captures=(j.payload.captures||[]).concat(job.payload.captures||[]);await jobDel(j.id);}}
   job.created=parisNow();await jobAdd(job);await showQueue();return flush(true);}
-function applyResult(job,res){if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:'Ronan',text:job.payload.text,statut:'En attente'});save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
+function applyResult(job,res){if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:'Ronan',text:job.payload.text,statut:'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
   if(job.kind==='matin')st.sent.matin=job.created;
   if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
-    st.sent.seance={ts:job.created,logRow:res.rows[0],chutesRows:res.rows.slice(1,1+nb),exRows:res.rows.slice(1+nb),links:prevL.concat(res.links||[]),texte:[prevT,...(res.texts||[])].filter(Boolean).join('\n---\n')};}
+    const nx=job.payload.nEx??(res.rows.length-1-nb);const lr=res.rows.slice(1+nb+nx);const listRows=[];(job.payload.listIdx||[]).forEach((bi,k)=>{listRows[bi]=lr[k];});
+    st.sent.seance={ts:job.created,logRow:res.rows[0],chutesRows:res.rows.slice(1,1+nb),exRows:res.rows.slice(1+nb,1+nb+nx),listRows,links:prevL.concat(res.links||[]),texte:[prevT,...(res.texts||[])].filter(Boolean).join('\n---\n')};}
   save(key,st);}
 function coachLine(res){const c=res.coach;if(c==='ok'){watchUntil=Date.now()+12*60e3;return '\nLe coach est prévenu : sa réponse s\'affichera '+(tab==='discussion'?'ici':'en haut')+' dans quelques minutes.';}
   if(c==='recent')return '\nCoach déjà prévenu il y a moins de 10 min.';
@@ -219,13 +227,14 @@ function coachLine(res){const c=res.coach;if(c==='ok'){watchUntil=Date.now()+12*
 let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityState==='visible'&&navigator.onLine)refreshPlans();},60e3);
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
+  if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours (marqué « Démonté », onglet Blocs en cours, ligne '+res.rows[0]+').';
   if(job.kind==='question')return 'Message enregistré et relu (onglet Discussion, ligne '+res.rows[0]+').';
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées et relues (onglet Appli, ligne '+res.rows[0]+').';
   if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive et notée dans le Sheet (onglet Appli, ligne '+res.appliRow+').'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
-  const nb=job.payload.nChutes||0,r=res.rows;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(r.length-1-nb>0?', '+(r.length-1-nb)+' ligne(s) dans Exercices':'')+'.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
+  const nb=job.payload.nChutes||0,r=res.rows,nx=job.payload.nEx??(r.length-1-nb),nl=r.length-1-nb-nx;return 'Séance du '+nice(job.day)+' enregistrée et relue : Logbook ligne '+r[0]+(nb?', '+nb+' ligne(s) dans Chutes':'')+(nx>0?', '+nx+' ligne(s) dans Exercices':'')+(nl>0?', '+nl+' ligne(s) dans Blocs en cours':'')+'.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
 async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stopped=false;
   try{for(const job of await jobsAll()){
-    try{const res=await api({action:job.kind==='matin'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
+    try{const res=await api({action:job.kind==='matin'||job.kind==='blocmaj'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
     catch(e){lastErr=e instanceof NetErr?'':errText(e);if(!(e instanceof NetErr)){job.error=lastErr;await jobPut(job);}stopped=true;break;}}}
   finally{flushing=false;}
   if(sent.length)say(sent.join('\n\n'),'ok');
@@ -254,7 +263,7 @@ async function sendQuestion(){const t=chatDraft.trim();if(!t)throw{message:'écr
 const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
 let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
 async function refreshPlans(){const from=addDays(iso(new Date()),-7),to=addDays(iso(new Date()),14);
-  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:r.msgs||[],chat:r.chat||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
+  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:r.msgs||[],chat:r.chat||[],blocs:r.blocs||cache.blocs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
 async function loadPlan(d){if(cache.from&&d>=cache.from&&d<=cache.to)return;
   try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];save('coach:plans',cache);prefillMatin();render();}catch(e){}}
 const planOf=d=>cache.plans[d]||(cache.from&&d>=cache.from&&d<=cache.to?[]:undefined);
@@ -274,7 +283,7 @@ function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?
   $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?'Afficher seulement le dernier':'Afficher les '+(list.length-1)+' autres messages')+'</button>':'');}
 let allMsgs=false;
 function renderPlan(){renderCoach();
-  const p=curPlan();$('dayl').textContent=nice(day)+(day===iso(new Date())?' · auj.':'');
+  const p=curPlan();$('dayl').textContent=nice(day)+(day===iso(new Date())?' · auj.':'');$('dpick').value=day;$('dpick').max=iso(new Date(Date.now()+30*864e5));
   if(planOf(day)===undefined){$('ptitle').textContent=navigator.onLine?'Chargement du planning…':'Planning pas encore gardé pour ce jour';$('pobj').textContent='';$('pdet').hidden=true;return;}
   if(!p){$('ptitle').textContent='Rien de prévu ce jour';$('pobj').textContent='Tu peux quand même noter une séance.';$('pdet').hidden=true;return;}
   $('ptitle').textContent=p.type+(p.duree?' · '+p.duree+' min':'')+(p.rpe?' · effort cible '+p.rpe+'/10':'');
@@ -290,7 +299,20 @@ function fmtCont(c){if(!c)return '';const {pre,steps}=splitSteps(c);
   return (pre?'<p class="ppre">'+sent(pre)+'</p>':'')+html+(tail?'<div class="pstep"><b>À retenir</b>'+sent(tail)+'</div>':'');}
 
 // ---------- UI helpers ----------
-const chips=(key,list,val,cls='')=>'<div class="chips'+(list.length>7?' scroll':'')+'">'+list.map(x=>'<button type="button" class="chip '+cls+'" data-k="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+(String(val)===String(x))+'">'+esc(x)+'</button>').join('')+'</div>';
+const chips=(key,list,val,cls='')=>{if(list.length>7&&val!=null&&val!==''){const i=list.findIndex(x=>String(x)===String(val));if(i>0)list=[list[i],...list.slice(0,i),...list.slice(i+1)];}return '<div class="chips'+(list.length>7?' scroll':'')+'">'+list.map(x=>'<button type="button" class="chip '+cls+'" data-k="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+(String(val)===String(x))+'">'+esc(x)+'</button>').join('')+'</div>';};
+const mchips=(key,list,arr)=>'<div class="chips multi">'+list.map(x=>'<button type="button" class="chip" data-m="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+((arr||[]).includes(x))+'">'+esc(x)+'</button>').join('')+'</div>';
+const hm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
+const mins=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):null;};
+const autoDuree=()=>{const s=D.seance,a=mins(s.arrivee);if(a==null)return null;let b=mins(s.depart);if(b==null){if(day!==iso(new Date()))return null;b=mins(hm());}let d=b-a;if(d<0)d+=1440;return Math.round(d/5)*5;};
+const dureeOf=()=>{const s=D.seance;return s.duree!==''&&s.duree!=null?Number(s.duree):autoDuree();};
+const hhmm=n=>n>=60?Math.floor(n/60)+' h '+pad(n%60):n+' min';
+const placeOf=b=>b.pl==='Salle'?curLieu():(b.pl||'');
+const enCours=place=>(cache.blocs||[]).filter(x=>x.lieu===place&&!(D.sent.done||[]).includes(x.row));
+function missingSeance(){const s=D.seance,out=[];
+  if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!s.echauf)out.push('échauffement');
+  if(!s.noGene&&FINGERS.some(([k])=>s.gene[k]==null||s.gene[k]===''))out.push('gêne aux doigts (ou « Aucune gêne »)');
+  s.blocs.forEach((b,i)=>{const n='bloc '+(i+1);if(!b.cot)out.push('cotation du '+n);if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
+  return out;}
 const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const numIn=(key,val,step=1,ph='')=>'<div class="num"><button type="button" data-dec="'+key+'" data-step="'+step+'" aria-label="moins">−</button><input type="number" inputmode="decimal" data-f="'+key+'" value="'+esc(val??'')+'" placeholder="'+esc(ph)+'"><button type="button" data-inc="'+key+'" data-step="'+step+'" aria-label="plus">+</button></div>';
 const fingers=(pfx,obj,autre)=>FINGERS.map(([k,l])=>'<div class="finger"><span>'+l+'</span>'+chips(pfx+'.'+k,R(0,10),obj[k]??'','hot')+'</div>').join('')+'<label class="l">Autre gêne (doigt, épaule, coude…)</label><input type="text" data-f="'+pfx+'Autre" value="'+esc(autre||'')+'" placeholder="Rien">';
@@ -311,6 +333,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
   h+='<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
   '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
+  (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
   '</section>';
   if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
     h+='<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
@@ -323,27 +346,40 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
+  const ec=enCours(curLieu());
+  if(ec.length)h+='<section class="card"><h3>Blocs en cours à '+esc(curLieu())+'</h3>'+ec.map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'<p class="hint">Pour noter un essai, ajoute un bloc ci-dessous et choisis « Déjà essayé ».</p></section>';
   h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
-    chips('seance.blocs.'+i+'.pl',PLANCHES,b.pl)+
-    '<input type="text" data-f="seance.blocs.'+i+'.nom" value="'+esc(b.nom||'')+'" placeholder="Nom du problème" style="margin-top:8px">'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
+    chips(P+'pl',PLANCHES,b.pl)+
+    (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
+    (b.src==='Déjà essayé'?'<select class="refsel" data-i="'+i+'" style="margin-top:8px"><option value="">Choisis le bloc…</option>'+lst.concat(b.ref&&!lst.some(x=>x.row===b.ref)?[{row:b.ref,nom:b.nom,cot:b.cot}]:[]).map(x=>'<option value="'+x.row+'"'+(x.row===b.ref?' selected':'')+'>'+esc(x.nom+(x.cot?' · '+x.cot:''))+'</option>').join('')+'</select>'+(b.ref?'<p class="hint">Essayé '+esc(b.refSeances||1)+' séance'+((b.refSeances||1)>1?'s':'')+' avant, depuis le '+esc(nice(b.refDate))+'.</p>':''):
+    '<input type="text" data-f="'+P+'nom" value="'+esc(b.nom||'')+'" placeholder="Nom du bloc (ex. bleu du bas)" style="margin-top:8px">')+
     (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+
       (gradeOf(curLieu())===GDEF?'<label class="l">Niveaux de 1 à</label><select class="gmaxsel">'+Array.from({length:16},(_,k)=>k+5).map(n=>'<option'+(n===maxOf(curLieu())?' selected':'')+'>'+n+'</option>').join('')+'</select>':''):'')+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
     (b.cot==='Autre'&&cot.includes('Autre')?'<input type="text" data-f="seance.blocs.'+i+'.cotAutre" value="'+esc(b.cotAutre||'')+'" placeholder="Couleur ou cotation (ex. rose, gris)" style="margin-top:8px">':'')+
+    '<label class="l">Style</label>'+mchips(P+'styles',STYLES,b.styles)+
     '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
     (b.ok==='Non'?'<label class="l">Mouvement de chute</label><input type="text" data-f="seance.blocs.'+i+'.mvt" value="'+esc(b.mvt||'')+'" placeholder="Ex. dernier mouvement, jeté vers le plat">'+
       '<label class="l">Cause</label>'+chips('seance.blocs.'+i+'.cause',CAUSES,b.cause)+
-      '<input type="text" data-f="seance.blocs.'+i+'.main" value="'+esc(b.main||'')+'" placeholder="Main et prise (facultatif)" style="margin-top:8px">':'')+'</div>'}).join('')+
+      '<input type="text" data-f="seance.blocs.'+i+'.main" value="'+esc(b.main||'')+'" placeholder="Main et prise (facultatif)" style="margin-top:8px">'+
+      '<div style="margin-top:10px">'+chips(P+'dec',['Décomposer'],b.dec)+'</div>'+
+      (b.dec?'<label class="l">Mouvements qui manquent <span class="hint">(0 = tous faits séparément)</span></label>'+numIn(P+'manque',b.manque,1,'0'):'')+
+      '<p class="hint">'+(b.ref?'Il reste dans tes blocs en cours.':'Il sera ajouté à tes blocs en cours.')+'</p>':'')+
+    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'</div>'}).join('')+
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
 '</section>';
-  h+='<section class="card"><h3>Bilan</h3><label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,p?.duree||'0')+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
+  const ad=autoDuree();
+  h+='<section class="card"><h3>Bilan</h3><label class="l">Échauffement fait ?</label>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf)+
+  '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
+  (ad!=null?'<p class="hint">Durée calculée : '+hhmm(ad)+(s.depart?'':' (jusqu\'à maintenant, l\'heure de départ sera notée à l\'envoi)')+'. Touche une durée ci-dessous seulement pour la corriger.</p>':'<p class="hint">Mets l\'heure d\'arrivée et de départ, ou la durée directement.</p>')+
+  '<label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,ad!=null?String(ad):(p?.duree||'0'))+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
   '<label class="l">Effort de la séance, sur 10</label>'+chips('seance.effort',['3','4','5','5.5','6','6.5','7','7.5','8','8.5','9','10'],s.effort)+(p?.rpe?'<div class="hint">Cible : '+esc(p.rpe)+'/10</div>':'')+
   '<label class="l">Meilleure perf du jour</label><input type="text" data-f="seance.perf" value="'+esc(s.perf)+'" placeholder="'+esc(bestGuess()||'Ex. Titan Fall 7A+ enchaîné')+'">'+
   '<label class="l">Ressenti</label><textarea data-f="seance.ressenti" placeholder="Facultatif">'+esc(s.ressenti)+'</textarea></section>';
   const m=D.matin;
-  h+='<section class="card"><h3>Gêne pendant et après, sur 10</h3>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>';
+  h+='<section class="card"><h3>Gêne pendant et après, sur 10</h3><div style="margin-bottom:6px">'+chips('seance.noGene',['Aucune gêne'],s.noGene?'Aucune gêne':'','hot')+'</div>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>';
   if(m.forme==null||m.sommeil==null)h+='<section class="card"><h3>Forme et sommeil du matin</h3><label class="l">Forme</label>'+chips('matin.forme',R(1,5),m.forme)+'<label class="l">Sommeil</label>'+chips('matin.sommeil',R(1,5),m.sommeil)+'</section>';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
@@ -377,14 +413,20 @@ function render(){renderPlan();
   if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='discussion'?viewChat():capBlock('capture');
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='semaine';
-  $('go').textContent=busy?'Envoi…':tab==='matin'||tab==='discussion'?'Envoyer au coach':tab==='seance'?'Envoyer le compte rendu':'Envoyer la capture';
-  $('go').disabled=busy;}
+  $('go').textContent=busy?'Envoi…':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
+  $('go').disabled=busy;const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
 
 // ---------- events ----------
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
+  if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
+  if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
   if(b.dataset.k){const k=b.dataset.k;let v=b.dataset.v;if(/^\d+(\.\d+)?$/.test(v)&&!k.endsWith('.cot'))v=Number(v);
     if(k==='matin.repos'){D.matin.repos=!D.matin.repos;persist();render();return;}
+    if(k==='seance.noGene'){const on=!D.seance.noGene;D.seance.noGene=on;if(on)FINGERS.forEach(([f])=>{D.seance.gene[f]=0;});persist();render();return;}
+    if(/^seance\.gene\./.test(k))D.seance.noGene=false;
+    if(/\.src$/.test(k)&&v==='Nouveau'){const bl=getP(k.slice(0,-4));if(bl){delete bl.ref;delete bl.refDate;delete bl.refSeances;}}
     setP(k,String(getP(k))===String(v)?null:v);render();return;}
   if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const cur=Number(getP(k))||0;setP(k,Math.max(0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
@@ -398,7 +440,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('change',async e=>{if(e.target.classList?.contains('gmaxsel')){setMax(curLieu(),Number(e.target.value));render();return;}if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
+document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[]};readings={seance:'',capture:''};say('');prefillMatin();render();loadPlan(day);}return;}
+  if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
+    if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
+    persist();render();return;}
+  if(e.target.classList?.contains('gmaxsel')){setMax(curLieu(),Number(e.target.value));render();return;}if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
   for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
   render();});
 async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
@@ -409,14 +455,20 @@ async function shrink(file){const url=URL.createObjectURL(file);const img=await 
 // ---------- build rows ----------
 const geneTxt=(o,autre)=>{const parts=FINGERS.map(([k,l])=>o[k]!=null&&o[k]!==''?l.toLowerCase()+' '+o[k]+'/10':null).filter(Boolean);return (parts.length?parts.join(', '):'non donnée')+(autre?' ; autre : '+autre:'');};
 const maxGene=o=>{const v=FINGERS.map(([k])=>o[k]).filter(x=>x!=null&&x!=='');return v.length?Math.max(...v.map(Number)):'';};
-function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':''):'enchaîné ?');}
+function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ref?', déjà essayé avant':'');}
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
   f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
   const b=g.bas;if(b&&(b.kg||b.s||b.r))out.push({ex:'Bloc à soulever',s:b.s||'',r:b.r?b.r+' s':'',kg:b.kg||'',v:b.v||''});return out;}
 
+// ---------- blocs en cours ----------
+const listRow=(x,statut,last,seances,note)=>[x.date,txt(x.lieu),txt(x.nom),txt(x.cot||''),txt(x.pl||''),txt(x.styles||''),statut,last||'',seances===''?'':Number(seances),note];
+async function demonte(row){const x=(cache.blocs||[]).find(y=>y.row===row);if(!x)return;
+  if(!D.sent.done)D.sent.done=[];D.sent.done.push(row);persist();render();
+  await enqueue({kind:'blocmaj',day,payload:{items:[{tab:'Blocs en cours',row,guardCol:10,values:listRow(x,'Démonté',x.last,x.seances,'Saisi via l\'appli le '+parisNow()+' (démonté).')}]}});}
+
 // ---------- submit ----------
-async function submit(){if(busy)return;busy=true;render();say('Envoi…');
+async function submit(){if(busy)return;if(tab==='seance'){const m=missingSeance();if(m.length){say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
   try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else await sendCapture();}
   catch(e){say(errText(e)+"\nRien n'est perdu : ton brouillon reste sur ce téléphone.",'err');}
   busy=false;render();}
@@ -428,6 +480,8 @@ async function sendCapture(){if(!images.capture.length)throw{message:'choisis d\
   const job={kind:'capture',day,payload:{captures:caps,appli:[parisStamp(),day,'Capture'+(D.cap.type?' : '+D.cap.type:''),'','','','',txt(D.cap.note||''),'','','']}};
   images.capture=[];D.cap={type:'',note:''};persist();render();await enqueue(job);}
 async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=parisNow();
+  if(s.arrivee&&!s.depart&&day===iso(new Date())){s.depart=hm();persist();}
+  const duree=dureeOf();
   const prev=D.sent.seance||{};
   const steps=p&&p.cont?splitSteps(p.cont).steps:[];
   const stTxt=steps.map((st,i)=>{const v=s.steps[i]||{};return st.n+'. '+st.title+' : '+(v.st?v.st.toLowerCase():'non précisé')+(v.note?' ('+v.note+')':'');}).join(' ; ');
@@ -435,20 +489,25 @@ async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=p
   const D_=(p?'Séance prévue : '+p.obj+' ('+(p.duree||'?')+' min, '+(p.rpe||'?')+'/10). ':'Séance hors planning. ')+
     (stTxt?'Réalisée (appli) : '+stTxt+'. ':'')+
     (gl.length?'Complément : '+gl.map(x=>x.ex+' '+(x.kg?x.kg+' kg ':'')+(x.s?x.s+' x ':'')+x.r+(x.v?' ('+x.v+')':'')).join(', ')+'. ':'')+
-    (s.blocs.length?'Blocs : '+s.blocs.map(blocTxt).join(' ; ')+'.':'');
+    (s.blocs.length?'Blocs : '+s.blocs.map(blocTxt).join(' ; ')+'. ':'')+
+    (s.echauf?'Échauffement : '+s.echauf.toLowerCase()+'. ':'')+(s.arrivee?'Sur place de '+s.arrivee+(s.depart?' à '+s.depart:'')+'.':'');
   const allDone=steps.length&&steps.every((_,i)=>s.steps[i]?.st==='Fait');
   const suivie=!p?'Hors plan':allDone?'Oui':'Adaptée';
   const lieu=s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);
   const K='Saisi via l\'appli le '+stamp+' (Paris).'+(s.ressenti?' Ressenti : '+s.ressenti+'.':'')+(m.note?' Note du matin : '+m.note+'.':'')+(prev.links?.length?' Capture : '+prev.links.join(' ')+'.':'')+(prev.texte?' Texte de la capture : '+prev.texte:'');
   const I='Réveil : '+geneTxt(m.gene,m.geneAutre)+'. Pendant et après : '+geneTxt(s.gene,s.geneAutre)+'.';
   const items=[{tab:'Logbook',row:prev.logRow||null,guardCol:11,formula:{col:13,text:'=IF(OR(E#="",F#=""),"",E#*F#)'},
-    values:[day,s.type||p?.type||'Bloc',txt(lieu),txt(D_),s.duree===''?'':Number(s.duree),s.effort==null?'':Number(s.effort),m.forme??'',m.sommeil??'',txt(I),txt(s.perf||bestGuess()||'Non précisée'),txt(K),suivie]}];
+    values:[day,s.type||p?.type||'Bloc',txt(lieu),txt(D_.trim()),duree==null?'':duree,s.effort==null?'':Number(s.effort),m.forme??'',m.sommeil??'',txt(I),txt(s.perf||bestGuess()||'Non précisée'),txt(K),suivie]}];
   s.blocs.forEach((b,i)=>items.push({tab:'Chutes',row:(prev.chutesRows||[])[i]||null,guardCol:11,
-    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(cotOf(b)||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.']}));
+    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(cotOf(b)||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.',txt((b.styles||[]).join(', ')),txt(b.ok==='Non'&&b.dec?'Oui, il manque '+(Number(b.manque)||0)+' mouvement'+((Number(b.manque)||0)>1?'s':''):'')]}));
   gl.forEach((x,i)=>items.push({tab:'Exercices',row:(prev.exRows||[])[i]||null,guardCol:9,
     values:[day,txt(x.ex),txt(x.v||''),x.kg===''?'':Number(x.kg),x.s===''?'':Number(x.s),txt(String(x.r||'')),'','','Saisi via l\'appli le '+stamp+'.']}));
+  const nEx=gl.length,listIdx=[];const note='Saisi via l\'appli le '+stamp+'.';
+  s.blocs.forEach((b,i)=>{const x={date:b.refDate||day,lieu:placeOf(b),nom:b.nom||((cotOf(b)||'Bloc')+' du '+nice(day)),cot:cotOf(b),pl:b.pl||'',styles:(b.styles||[]).join(', ')};
+    if(b.ref){items.push({tab:'Blocs en cours',row:b.ref,guardCol:10,values:listRow(x,b.ok==='Oui'&&!b.garder?'Enchaîné':'En cours',day,(b.refSeances||1)+1,note)});listIdx.push(i);}
+    else if(b.ok==='Non'){items.push({tab:'Blocs en cours',row:(prev.listRows||[])[i]||null,guardCol:10,values:listRow(x,'En cours',day,1,note)});listIdx.push(i);}});
   const caps=await capsPayload('seance');
-  const job={kind:'seance',day,prevLinks:prev.links||[],prevTexte:prev.texte||'',payload:{items,nChutes:s.blocs.length,captures:caps,
+  const job={kind:'seance',day,prevLinks:prev.links||[],prevTexte:prev.texte||'',payload:{items,nChutes:s.blocs.length,nEx,listIdx,captures:caps,
     appli:[parisStamp(),day,'Séance','','',txt('Pendant et après : '+geneTxt(s.gene,s.geneAutre)),'','','','','']}};
   images.seance=[];render();await enqueue(job);}
 
@@ -457,7 +516,7 @@ function showSetup(){const c=cfg();$('cfgurl').value=c.url||'';$('cfgsec').value
 $('cfgsave').addEventListener('click',async()=>{const url=$('cfgurl').value.trim(),secret=$('cfgsec').value.trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){$('cfgmsg').textContent="L'adresse doit ressembler à https://script.google.com/macros/s/…/exec";return;}
   if(!secret){$('cfgmsg').textContent='Colle le code secret.';return;}
-  save('coach:cfg',{url,secret,salles:$('cfgsal').value.trim()});$('cfgmsg').textContent='Test…';
+  save('coach:cfg',{url,secret,salles:$('cfgsal').value.trim()});$('cfgmsg').textContent='Chargement…';
   try{await api({action:'plans',from:iso(new Date()),to:iso(new Date())});$('setup').hidden=true;say('Appli réglée, le script Google répond.','ok');refreshPlans();}
   catch(e){if(e instanceof NetErr){$('setup').hidden=true;say('Réglage gardé. Pas de réseau pour tester : ce sera vérifié au prochain envoi.','info');}else $('cfgmsg').textContent='Le script répond mal : '+errText(e);}});
 document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
