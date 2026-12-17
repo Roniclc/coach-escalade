@@ -140,7 +140,8 @@ const GRADES={
   'Chiffres (niveau 1, 2, 3…)':Array.from({length:10},(_,i)=>'Niveau '+(i+1)),
   'Fontainebleau (6A, 6B…)':['4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B'],
   'V (V0, V1…)':['VB','V0','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10','V11','V12'],
-  'Couleurs':['Blanc','Jaune','Orange','Vert','Bleu','Rouge','Violet','Rose','Noir','Gris','Marron']};
+  'Couleurs':['Jaune','Orange','Vert','Bleu','Rouge','Blanc','Noir','Violet','Autre']};
+const cotOf=b=>b.cot==='Autre'?(String(b.cotAutre||'').trim()||'Autre couleur'):(b.cot||'');
 const GDEF='Chiffres (niveau 1, 2, 3…)';
 const gradeOf=lieu=>{const g=load('coach:grades')||{};return GRADES[g[lieu]]?g[lieu]:GDEF;};
 const setGrade=(lieu,sys)=>{const g=load('coach:grades')||{};g[lieu]=sys;save('coach:grades',g);};
@@ -304,6 +305,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
     (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+
       (gradeOf(curLieu())===GDEF?'<label class="l">Niveaux de 1 à</label><select class="gmaxsel">'+Array.from({length:16},(_,k)=>k+5).map(n=>'<option'+(n===maxOf(curLieu())?' selected':'')+'>'+n+'</option>').join('')+'</select>':''):'')+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
+    (b.cot==='Autre'&&cot.includes('Autre')?'<input type="text" data-f="seance.blocs.'+i+'.cotAutre" value="'+esc(b.cotAutre||'')+'" placeholder="Couleur ou cotation (ex. rose, gris)" style="margin-top:8px">':'')+
     '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
     (b.ok==='Non'?'<label class="l">Mouvement de chute</label><input type="text" data-f="seance.blocs.'+i+'.mvt" value="'+esc(b.mvt||'')+'" placeholder="Ex. dernier mouvement, jeté vers le plat">'+
@@ -328,7 +330,7 @@ function capBlock(k){return '<section class="card"><h3>'+(k==='seance'?'Capture 
   (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
   (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
   '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
-function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=gradeList(curLieu());const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
+function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=gradeList(curLieu());const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(cotOf(b)?' '+cotOf(b):'')+' enchaîné ('+(b.pl||'')+')';}
 
 const monday=d=>{const x=fromIso(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return iso(x);};
 function viewWeek(){const m=monday(day),today=iso(new Date());const days=Array.from({length:7},(_,i)=>addDays(m,i));
@@ -381,7 +383,7 @@ async function shrink(file){const url=URL.createObjectURL(file);const img=await 
 // ---------- build rows ----------
 const geneTxt=(o,autre)=>{const parts=FINGERS.map(([k,l])=>o[k]!=null&&o[k]!==''?l.toLowerCase()+' '+o[k]+'/10':null).filter(Boolean);return (parts.length?parts.join(', '):'non donnée')+(autre?' ; autre : '+autre:'');};
 const maxGene=o=>{const v=FINGERS.map(([k])=>o[k]).filter(x=>x!=null&&x!=='');return v.length?Math.max(...v.map(Number)):'';};
-function blocTxt(b){return (b.nom||'Problème sans nom')+(b.cot?' '+b.cot:'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':''):'enchaîné ?');}
+function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':''):'enchaîné ?');}
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
   f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
@@ -416,7 +418,7 @@ async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=p
   const items=[{tab:'Logbook',row:prev.logRow||null,guardCol:11,formula:{col:13,text:'=IF(OR(E#="",F#=""),"",E#*F#)'},
     values:[day,s.type||p?.type||'Bloc',txt(lieu),txt(D_),s.duree===''?'':Number(s.duree),s.effort==null?'':Number(s.effort),m.forme??'',m.sommeil??'',txt(I),txt(s.perf||bestGuess()||'Non précisée'),txt(K),suivie]}];
   s.blocs.forEach((b,i)=>items.push({tab:'Chutes',row:(prev.chutesRows||[])[i]||null,guardCol:11,
-    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(b.cot||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.']}));
+    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(cotOf(b)||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.']}));
   gl.forEach((x,i)=>items.push({tab:'Exercices',row:(prev.exRows||[])[i]||null,guardCol:9,
     values:[day,txt(x.ex),txt(x.v||''),x.kg===''?'':Number(x.kg),x.s===''?'':Number(x.s),txt(String(x.r||'')),'','','Saisi via l\'appli le '+stamp+'.']}));
   const caps=await capsPayload('seance');
