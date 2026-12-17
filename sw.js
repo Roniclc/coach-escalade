@@ -1,5 +1,5 @@
 // Garde l'appli sur le téléphone pour qu'elle s'ouvre sans réseau.
-const V = 'coach-v18';
+const V = 'coach-v19';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'favicon-192.png', 'icon-512-maskable.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
