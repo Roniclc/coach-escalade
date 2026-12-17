@@ -145,6 +145,9 @@ const GDEF='Chiffres (niveau 1, 2, 3…)';
 const gradeOf=lieu=>{const g=load('coach:grades')||{};return GRADES[g[lieu]]?g[lieu]:GDEF;};
 const setGrade=(lieu,sys)=>{const g=load('coach:grades')||{};g[lieu]=sys;save('coach:grades',g);};
 const curLieu=()=>{const s=D.seance;return s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);};
+const maxOf=lieu=>{const g=load('coach:gmax')||{};return Number(g[lieu])||10;};
+const setMax=(lieu,n)=>{const g=load('coach:gmax')||{};g[lieu]=n;save('coach:gmax',g);};
+const gradeList=lieu=>{const sys=gradeOf(lieu);return sys===GDEF?Array.from({length:maxOf(lieu)},(_,i)=>'Niveau '+(i+1)):GRADES[sys];};
 const SALLE=GRADES[GDEF];
 const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Peau','Tête'];
 const CAPTYPES=['Moonboard ou Kilter','Garmin sommeil','Garmin activité','Autre'];
@@ -295,10 +298,11 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
   h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?GRADES[gradeOf(curLieu())]:BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
     chips('seance.blocs.'+i+'.pl',PLANCHES,b.pl)+
     '<input type="text" data-f="seance.blocs.'+i+'.nom" value="'+esc(b.nom||'')+'" placeholder="Nom du problème" style="margin-top:8px">'+
-    (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>':'')+
+    (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+
+      (gradeOf(curLieu())===GDEF?'<label class="l">Niveaux de 1 à</label><select class="gmaxsel">'+Array.from({length:16},(_,k)=>k+5).map(n=>'<option'+(n===maxOf(curLieu())?' selected':'')+'>'+n+'</option>').join('')+'</select>':''):'')+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
     '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
@@ -324,7 +328,7 @@ function capBlock(k){return '<section class="card"><h3>'+(k==='seance'?'Capture 
   (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
   (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
   '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
-function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=GRADES[gradeOf(curLieu())];const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
+function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=gradeList(curLieu());const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(b.cot?' '+b.cot:'')+' enchaîné ('+(b.pl||'')+')';}
 
 const monday=d=>{const x=fromIso(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return iso(x);};
 function viewWeek(){const m=monday(day),today=iso(new Date());const days=Array.from({length:7},(_,i)=>addDays(m,i));
@@ -366,7 +370,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('change',async e=>{if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
+document.addEventListener('change',async e=>{if(e.target.classList?.contains('gmaxsel')){setMax(curLieu(),Number(e.target.value));render();return;}if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
   for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
   render();});
 async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
