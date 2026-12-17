@@ -203,14 +203,17 @@ const loadDay=()=>{D=load('coach:'+day)||blank();D.seance.blocs=D.seance.blocs||
 const persist=()=>save('coach:'+day,D);
 // Recharge depuis le Sheet ce qui a déjà été envoyé pour ce jour (après une réinstallation, ou sur un autre appareil)
 const emptySeance=s=>!s.blocs?.length&&s.effort==null&&!s.type&&!s.duree&&!s.ressenti&&!s.arrivee;
-async function restoreDay(){const d=day;if(!cfg().url||!navigator.onLine)return;if(D.sent.seance&&D.sent.matin)return;
+let lastJour=null;
+async function restoreDay(force){const d=day;if(!cfg().url||!navigator.onLine)return;if(!force&&D.sent.seance&&D.sent.matin)return;
   try{if((await jobsAll()).some(j=>j.day===d))return;}catch(e){}
-  let r;try{r=await api({action:'jour',day:d});}catch(e){return;}
-  if(d!==day)return;let got=[];
-  if(r.seance&&!D.sent.seance&&emptySeance(D.seance)){const e=r.seance;D.seance=Object.assign(blank().seance,e.seance||{});D.seance.blocs=D.seance.blocs||[];
-    D.sent.seance={ts:r.seanceAt||'',logRow:e.logRow,chutesRows:e.chutesRows||[],exRows:e.exRows||[],listRows:e.listRows||[],links:e.links||[],texte:e.texte||''};got.push('le compte rendu de séance');}
-  if(r.matin&&!D.sent.matin&&D.matin.forme==null&&D.matin.sommeil==null){D.matin=Object.assign(blank().matin,r.matin.matin||{});D.sent.matin=r.matinAt||'';got.push('les réponses du matin');}
-  if(got.length){persist();render();say('Rechargé depuis le Sheet ('+nice(d)+') : '+got.join(' et ')+'. Renvoyer corrige les mêmes lignes.','info');}}
+  let r;try{r=await api({action:'jour',day:d});}
+  catch(e){if(e instanceof NetErr)return;const t=errText(e);if(d===day)say(/inconnue/i.test(t)?'Rechargement depuis le Sheet impossible : le script Google n\'est pas à jour. Recolle Code.gs puis redéploie en « Nouvelle version ».':'Rechargement depuis le Sheet impossible : '+t,'err');return;}
+  if(d!==day)return;lastJour={day:d,r};let got=[],kept=[];
+  if(r.seance&&(force||!D.sent.seance)){if(force||emptySeance(D.seance)){const e=r.seance;D.seance=Object.assign(blank().seance,e.seance||{});D.seance.blocs=D.seance.blocs||[];
+    D.sent.seance={ts:r.seanceAt||'',logRow:e.logRow,chutesRows:e.chutesRows||[],exRows:e.exRows||[],listRows:e.listRows||[],links:e.links||[],texte:e.texte||''};got.push('le compte rendu de séance');}else kept.push('séance');}
+  if(r.matin&&(force||!D.sent.matin)){if(force||(!Object.keys(D.matin.gene||{}).length&&!D.matin.note&&!D.matin.heure&&!D.matin.repos)){D.matin=Object.assign(blank().matin,r.matin.matin||{});D.sent.matin=r.matinAt||'';got.push('les réponses du matin');}else kept.push('matin');}
+  if(got.length){persist();render();say('Rechargé depuis le Sheet ('+nice(d)+') : '+got.join(' et ')+'. Renvoyer corrige les mêmes lignes.','info');}
+  else if(kept.length){$('msg').innerHTML='<div class="note info"><span>Le Sheet a déjà un envoi pour ce jour ('+esc(kept.join(' et '))+'), mais cet appareil a un brouillon pas encore envoyé : je n\'y ai pas touché.</span> <button type="button" id="usesheet">Remplacer par la version du Sheet</button></div>';}}
 let images={seance:[],capture:[],matin:[]}, readings={seance:'',capture:'',matin:''};
 
 // ---------- serveur (script Google) ----------
@@ -461,6 +464,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
+  if(b.id==='usesheet'){say('Chargement…');restoreDay(true);return;}
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
