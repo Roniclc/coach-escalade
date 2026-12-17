@@ -99,6 +99,13 @@ textarea{min-height:70px;resize:vertical}
 .chips.multi .chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#14213d}
 .chrono{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.chrono button{height:44px;border-radius:12px;border:1.5px solid var(--acc);background:none;color:var(--ink);font:600 16px Barlow,sans-serif;padding:0 14px}
 .encours{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.encours:first-of-type{border-top:0}
+.card details.capd{font-size:inherit;color:inherit;margin:0}
+.capd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:32px}
+.capd>summary::-webkit-details-marker{display:none}
+.capd>summary h3{margin:0}
+.capd>summary::after{content:'▸';color:var(--mute);font-size:18px;transition:transform .15s}
+.capd[open]>summary::after{transform:rotate(90deg)}
+.capd[open]>summary{margin-bottom:8px}
 .encours>span{flex:1;min-width:0}
 .encours>button{flex:none;white-space:nowrap;padding:0 0 0 4px}
 #queue{max-width:720px;margin:10px auto 0;padding:0 12px}
@@ -334,7 +341,7 @@ function viewMatin(){const m=D.matin;
   '<section class="card"><h3>Gêne au réveil, sur 10</h3>'+fingers('matin.gene',m.gene,m.geneAutre)+'</section>'+
   '<section class="card"><h3>Aujourd\'hui</h3><label class="l">Heure de grimpe prévue</label><div class="row"><input type="time" data-f="matin.heure" value="'+esc(m.heure)+'" style="max-width:9em"> '+chips('matin.repos',['Pas de grimpe'],m.repos?'Pas de grimpe':'')+'</div>'+
   '<label class="l">Un mot pour le coach</label><textarea data-f="matin.note" placeholder="Facultatif">'+esc(m.note)+'</textarea></section>'+
-  capBlock('matin').replace('</h3>','</h3><p class="hint">Ex. score de sommeil Garmin, variabilité cardiaque.</p>')+
+  capBlock('matin','Ex. score de sommeil Garmin, variabilité cardiaque.')+
   (D.sent.matin?'<p class="hint">Déjà envoyé le '+esc(D.sent.matin)+'. Renvoyer ajoute une correction.</p>':'');}
 
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
@@ -390,13 +397,14 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
   return h;}
-function capBlock(k){return '<section class="card"><h3>'+(k!=='capture'?'Capture (facultatif)':'Envoyer une capture')+'</h3>'+
-  (k==='capture'?'<label class="l">C\'est quoi ?</label>'+chips('cap.type',CAPTYPES,D.cap.type):'')+
+const capOpen={};
+function capBlock(k,tip){const open=capOpen[k]||images[k].length>0;
+  return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>Capture (facultatif)'+(images[k].length?' · '+images[k].length+' image'+(images[k].length>1?'s':''):'')+'</h3></summary>'+
+  (tip?'<p class="hint">'+tip+'</p>':'')+
   '<label class="add" style="display:flex;align-items:center;justify-content:center;cursor:pointer">+ Choisir une ou plusieurs images<input type="file" accept="image/*" multiple data-file="'+k+'" hidden></label>'+
   images[k].map((im,i)=>'<img class="thumb" alt="Capture '+(i+1)+'" src="'+im.url+'">').join('')+
   (images[k].length?'<button type="button" class="x" data-clr="'+k+'">Retirer les images</button>':'')+
-  (k==='capture'?'<label class="l">Un mot pour le coach</label><textarea data-f="cap.note" placeholder="Facultatif">'+esc(D.cap.note)+'</textarea>':'')+
-  '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></section>';}
+  '<p class="hint">La capture est rangée dans ton Drive (dossier « Coach escalade - captures »). Google en extrait le texte, qui part dans le Sheet avec le lien. Sans réseau, la capture attend sur le téléphone.</p></details></section>';}
 function bestGuess(){const ok=D.seance.blocs.filter(b=>b.ok==='Oui'&&b.nom);if(!ok.length)return '';const gl=gradeList(curLieu());const rank=c=>{const i=BOARD.indexOf(c);return i>=0?i+100:gl.indexOf(c)};ok.sort((a,b)=>rank(b.cot)-rank(a.cot));const b=ok[0];return b.nom+(cotOf(b)?' '+cotOf(b):'')+' enchaîné ('+(b.pl||'')+')';}
 
 const monday=d=>{const x=fromIso(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return iso(x);};
@@ -446,6 +454,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k)capOpen[k]=e.target.open;},true);
 document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
     if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
