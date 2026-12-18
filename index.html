@@ -33,7 +33,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
 .top{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
-.top h1{font-size:34px;flex:1}
+.top h1{font-size:34px;flex:1;display:flex;align-items:center;gap:10px;cursor:pointer}
+.top h1 img{height:34px;width:auto;flex:none}
 .day{display:flex;align-items:center;gap:6px}
 .day button{background:#ffffff1f;color:#fff;border:0;border-radius:10px;width:44px;height:44px;font-size:22px}
 .day span{font-weight:600;min-width:7.5em;text-align:center}
@@ -164,7 +165,7 @@ details[open]>:not(summary){animation:open .22s ease-out}
 </head>
 <body>
 <header>
-  <div class="top"><h1 id="ttl">Bloach</h1>
+  <div class="top"><h1 id="ttl"><img src="logo.png" alt="">Bloach</h1>
     <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><label class="dlab" title="Choisir une date"><span id="dayl">…</span><input type="date" id="dpick" aria-label="Choisir une date"></label><button id="next" aria-label="Jour suivant">›</button></div>
   </div>
   <div class="plan" id="plan"><button type="button" class="meta" id="pfold" aria-expanded="true" aria-controls="plan"><span>Séance prévue<span id="pmsgs"></span></span><span class="chev" aria-hidden="true"></span></button><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
@@ -607,7 +608,7 @@ $('cfgsave').addEventListener('click',async()=>{const url=$('cfgurl').value.trim
   save('coach:cfg',{url,secret,salles:$('cfgsal').value.trim()});$('cfgmsg').textContent='Chargement…';
   try{await api({action:'plans',from:iso(new Date()),to:iso(new Date())});$('setup').hidden=true;say('Appli réglée, le script Google répond.','ok');refreshPlans();restoreDay();}
   catch(e){if(e instanceof NetErr){$('setup').hidden=true;say('Réglage gardé. Pas de réseau pour tester : ce sera vérifié au prochain envoi.','info');}else $('cfgmsg').textContent='Le script répond mal : '+errText(e);}});
-document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return;}if(e.target.id==='ptitle'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
+document.addEventListener('click',e=>{if(e.target.closest('#ttl')){showSetup();return;}if(e.target.id==='ptitle'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
 loadDay();prefillMatin();render();showQueue();
 if(!cfg().url)showSetup();else{refreshPlans();flush(false).then(restoreDay);}
 addEventListener('online',()=>{flush(false);refreshPlans();});
