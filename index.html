@@ -85,6 +85,8 @@ textarea{min-height:70px;resize:vertical}
 .num input{width:58px;text-align:center;padding:10px 4px}
 .row.g{flex-wrap:nowrap;gap:6px}.row.g>span{flex:none}
 #pcont{font-size:15px;line-height:1.5;color:#dfe7f3;margin-top:6px}.ppre{margin:6px 0 4px;color:var(--mute);font-style:italic}.pstep{border-top:1px solid var(--line);padding:10px 0}.pstep b{display:block;color:#fff;margin-bottom:4px}
+.hday{margin:10px 0 2px;font-weight:700;color:var(--mute);font-size:14px}
+.hday:first-child{margin-top:0}
 .more{margin-top:8px;background:none;border:0;color:var(--acc);font:600 15px Barlow,sans-serif;padding:6px 0;cursor:pointer}
 .wkh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}.wkh h3{margin:0;font-size:18px;text-align:center}.wkb{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;color:var(--ink);font:700 22px Barlow,sans-serif;cursor:pointer;flex:none}
 .wd{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 6px;color:var(--ink);font:16px Barlow,sans-serif;cursor:pointer}
@@ -321,18 +323,25 @@ function feedHtml(){const rows=(cache.chat||[]).slice();
   let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':''),m.text);}).join('');
   h+=pendingQ.map(j=>bub(true,'Toi · '+when(j.payload.stamp)+' · pas encore envoyé',j.payload.text,'wait')).join('');
   return h||'<p class="hint">Pose ta question au coach ici. Elle s\'écrit dans l\'onglet Discussion du Sheet, et sa réponse apparaît ici quelques minutes après.</p>';}
-function viewChat(){return '<section class="card"><h3>Discussion avec le coach</h3><div class="feed" id="feed">'+feedHtml()+'</div>'
+function histHtml(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:(a.at<b.at?1:-1));
+  if(!all.length)return '<p class="hint">Aucun message du coach pour l\'instant.</p>';
+  let h='',cur='';all.forEach(m=>{if(m.day!==cur){cur=m.day;h+='<p class="hday">'+esc(nice(m.day))+(m.day===iso(new Date())?' · auj.':'')+'</p>';}
+    h+='<div class="bub co"><small>Coach'+(m.type?' · '+esc(m.type):'')+' · écrit le '+esc((m.at||'').slice(8,10)+'/'+(m.at||'').slice(5,7)+' '+(m.at||'').slice(11,16))+'</small>'+esc(m.text)+'</div>';});
+  return '<div class="feed">'+h+'</div><p class="hint">Messages des 7 derniers jours et des jours à venir, plus ceux des jours que tu as ouverts.</p>';}
+function viewChat(){const n=(cache.msgs||[]).length;
+  return '<section class="card"><details class="capd" data-capd="hist"'+(capOpen.hist?' open':'')+'><summary><h3>Messages du coach'+(n?' · '+n:'')+'</h3></summary>'+histHtml()+'</details></section>'
+    +'<section class="card"><details class="capd" data-capd="chat"'+(capOpen.chat!==false?' open':'')+'><summary><h3>Discussion avec le coach</h3></summary><div class="feed" id="feed">'+feedHtml()+'</div>'
     +'<label class="l" for="chatin">Ton message</label><textarea id="chatin" rows="3" placeholder="Ex. : je peux décaler la séance de demain à jeudi ?">'+esc(chatDraft)+'</textarea>'
-    +'<p class="hint">Sans réseau, ton message attend sur le téléphone et part dès que tu captes.</p></section>';}
+    +'<p class="hint">Sans réseau, ton message attend sur le téléphone et part dès que tu captes.</p></details></section>';}
 async function sendQuestion(){const t=chatDraft.trim();if(!t)throw{message:'écris d\'abord ton message'};
   await enqueue({kind:'question',day,payload:{text:t,stamp:parisStamp()}});chatDraft='';localStorage.removeItem('coach:chatdraft');}
 // ---------- planning ----------
 const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
 let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
 async function refreshPlans(){const from=addDays(iso(new Date()),-7),to=addDays(iso(new Date()),14);
-  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:r.msgs||[],chat:r.chat||[],blocs:r.blocs||cache.blocs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
+  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:(cache.msgs||[]).filter(m=>m.day<from).concat(r.msgs||[]),chat:r.chat||[],blocs:r.blocs||cache.blocs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
 async function loadPlan(d){if(cache.from&&d>=cache.from&&d<=cache.to)return;
-  try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];save('coach:plans',cache);prefillMatin();render();}catch(e){}}
+  try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];const seen=new Set((cache.msgs||[]).map(m=>m.day+'|'+m.at+'|'+m.text));cache.msgs=(cache.msgs||[]).concat((r.msgs||[]).filter(m=>m.day===d&&!seen.has(m.day+'|'+m.at+'|'+m.text)));save('coach:plans',cache);prefillMatin();render();}catch(e){}}
 const planOf=d=>cache.plans[d]||(cache.from&&d>=cache.from&&d<=cache.to?[]:undefined);
 function prefillMatin(){const mm=cache.matin?.[day];if(mm&&D.matin.forme==null&&D.matin.sommeil==null){if(mm.forme!=='')D.matin.forme=Number(mm.forme);if(mm.sommeil!=='')D.matin.sommeil=Number(mm.sommeil);persist();}}
 const curPlan=()=>{const p=planOf(day);if(!p||!p.length)return null;const ok=p.filter(x=>x.statut!=='Sauté');return (ok.length?ok:p)[(ok.length?ok:p).length-1];};
@@ -344,9 +353,8 @@ function splitSteps(c){
   return{pre,steps};}
 function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?1:-1);const today=iso(new Date());
   const mine=all.filter(m=>m.day===day);
-  const fresh=day===today?all.filter(m=>m.day!==day&&m.at&&m.at.slice(0,10)>=addDays(today,-1)):[];
   const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'</div>';
-  const list=mine.concat(fresh).sort((a,b)=>a.at<b.at?1:-1);
+  const list=mine;
   $('pmsgs').textContent=list.length?' · '+list.length+' message'+(list.length>1?'s':'')+' du coach':'';
   $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?'Afficher seulement le dernier':'Afficher les '+(list.length-1)+' autres messages')+'</button>':'');}
 let allMsgs=false;
@@ -458,7 +466,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
   return h;}
-const capOpen={};
+const capOpen=Object.assign({chat:true},load('coach:discopen')||{});
 function capBlock(k,tip){const open=capOpen[k]||images[k].length>0;
   return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>Capture (facultatif)'+(images[k].length?' · '+images[k].length+' image'+(images[k].length>1?'s':''):'')+'</h3></summary>'+
   (tip?'<p class="hint">'+tip+'</p>':'')+
@@ -525,7 +533,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='go'){submit();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k)capOpen[k]=e.target.open;},true);
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='hist'||k==='chat')save('coach:discopen',{hist:!!capOpen.hist,chat:!!capOpen.chat});}},true);
 document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
     if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
