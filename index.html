@@ -39,6 +39,15 @@ header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset
 .day button{background:#ffffff1f;color:#fff;border:0;border-radius:10px;width:44px;height:44px;font-size:22px}
 .day span{font-weight:600;min-width:7.5em;text-align:center}
 .plan.offtab{display:none!important}
+.wiz{display:flex;gap:4px;margin:12px 0 4px;overflow-x:auto;scrollbar-width:none}
+.wiz::-webkit-scrollbar{display:none}
+.wz{flex:1 0 auto;min-width:52px;border:0;background:none;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mute);font:600 11px Barlow,sans-serif}
+.wz b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font:700 13px Barlow,sans-serif;background:var(--card)}
+.wz.done b{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.wz.on{color:var(--acc)}.wz.on b{border-color:var(--acc);background:var(--acc);color:#fff}
+.send .nav2{display:flex;gap:8px}
+.send #back{flex:0 0 34%;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.send #back[hidden]{display:none}
 .plan{max-width:720px;margin:12px auto 0;background:#ffffff14;border-radius:14px;padding:12px 14px}
 .plan .meta{color:var(--sky);font-weight:600;font-size:15px}
 button.meta{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;min-height:32px;cursor:pointer;font-family:inherit;text-align:left}
@@ -208,13 +217,13 @@ details[open]>:not(summary){animation:open .22s ease-out}
   <button type="button" id="menu" aria-label="Plus" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Plus</span></button>
   <button role="tab" id="t-matin" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><span>Matin</span></button>
   <button role="tab" id="t-seance" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2.5 19.5l6.5-11 3.6 6 2.4-3.5 6.5 8.5z"/><path d="M7.3 11.4l1.7 1.3 1.6-1.4"/></svg><span>Séance</span></button>
+  <button role="tab" id="t-profil" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.1-6 7.5-6s6.3 2 7.5 6"/></svg><span>Profil</span></button>
 </div></nav>
 <div id="drawer" hidden><div class="dback" id="dback"></div><aside role="tablist" aria-label="Plus">
   <div class="dhead"><img src="icon-192.png" alt=""><b>Bloach</b></div>
   <button role="tab" id="t-semaine" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg><span>Calendrier</span></button>
   <button role="tab" id="t-blocs" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg><span>Blocs</span></button>
   <button role="tab" id="t-discussion" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/></svg><span>Discussion</span></button>
-  <button role="tab" id="t-profil" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.1-6 7.5-6s6.3 2 7.5 6"/></svg><span>Profil</span></button>
   <button role="tab" id="t-reglages" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="7"/></svg><span>Réglages</span></button>
 </aside></div>
 <div id="queue"></div>
@@ -237,7 +246,7 @@ details[open]>:not(summary){animation:open .22s ease-out}
   <button type="button" id="cfgsave">Enregistrer et vérifier</button>
   <p id="cfgmsg" class="hint"></p>
 </div></div>
-<div class="send"><div><p id="need" hidden></p><button id="go">Envoyer au coach</button></div></div>
+<div class="send"><div><p id="need" hidden></p><div class="nav2"><button type="button" id="back" hidden>Précédent</button><button id="go">Envoyer au coach</button></div></div></div>
 
 <script>
 {
@@ -284,7 +293,7 @@ let D;
 const blank=()=>({matin:{forme:null,sommeil:null,gene:{},autre:'',heure:'',repos:false,note:''},
   seance:{type:'',lieu:'',lieuAutre:'',steps:{},gain:{},blocs:[],duree:'',effort:null,gene:{},perf:'',ressenti:'',suivie:''},
   cap:{type:'',note:''},sent:{}});
-const loadDay=()=>{D=load('coach:'+day)||blank();D.seance.blocs=D.seance.blocs||[];};
+const loadDay=()=>{sstep=0;D=load('coach:'+day)||blank();D.seance.blocs=D.seance.blocs||[];};
 const persist=()=>save('coach:'+day,D);
 // Recharge depuis le Sheet ce qui a déjà été envoyé pour ce jour (après une réinstallation, ou sur un autre appareil)
 const emptySeance=s=>!s.blocs?.length&&s.effort==null&&!s.type&&!s.duree&&!s.ressenti&&!s.arrivee;
@@ -431,11 +440,26 @@ function viewBlocs(){const done=D.sent.done||[];const all=(cache.blocs||[]).filt
   const lieux=[...new Set(all.map(x=>x.lieu||'Sans lieu'))];
   return lieux.map(l=>'<section class="card"><h3>'+esc(l)+'</h3>'+all.filter(x=>(x.lieu||'Sans lieu')===l).map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+(x.last?' · dernier essai '+esc(/^\d{4}-\d\d-\d\d$/.test(x.last)?nice(x.last):x.last):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'</section>').join('')+
   '<p class="hint">Pour noter un nouvel essai, va dans Séance, ajoute un bloc et choisis « Déjà essayé ». Un bloc enchaîné sort de la liste tout seul.</p>';}
+const WSTEPS=[['seance','Séance'],['prevu','Prévu'],['blocs','Blocs'],['renfo','Renfo'],['bilan','Bilan'],['fin','Gêne et envoi']];
+let sstep=0;
+function wizSteps(){return WSTEPS.filter(([k])=>k!=='prevu'||(curPlan()?.cont));}
+function wizard(h){const parts={};h.split('\x01').forEach(x=>{if(!x)return;const k=x.indexOf('\x02');parts[x.slice(0,k)]=x.slice(k+1);});
+  const st=wizSteps();if(sstep>=st.length)sstep=st.length-1;if(sstep<0)sstep=0;
+  const nav='<div class="wiz" role="tablist" aria-label="Étapes de la séance">'+st.map(([k,l],i)=>'<button type="button" class="wz'+(i===sstep?' on':'')+(i<sstep?' done':'')+'" data-wz="'+i+'" aria-current="'+(i===sstep?'step':'false')+'"><b>'+(i+1)+'</b><span>'+esc(l)+'</span></button>').join('')+'</div>';
+  return nav+(parts[st[sstep][0]]||'');}
+function wizLast(){return sstep>=wizSteps().length-1;}
+function echaufIdx(){const p=curPlan();if(!p||!p.cont)return -1;return splitSteps(p.cont).steps.findIndex(st=>/chauff/i.test(st.title));}
+function echaufVal(){const s=D.seance,i=echaufIdx();if(i<0)return s.echauf;const st=s.steps[i]?.st;return st==='Fait'?'Oui':st==='Modifié'?'Partiel':st==='Pas fait'?'Non':'';}
 function missingSeance(){const s=D.seance,out=[];
-  if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!s.echauf)out.push('échauffement');
+  if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!echaufVal())out.push('échauffement');
   if(!s.noGene&&FINGERS.some(([k])=>s.gene[k]==null||s.gene[k]===''))out.push('gêne aux doigts (ou « Aucune gêne »)');
   s.blocs.forEach((b,i)=>{const n='bloc '+(i+1);if(!b.cot)out.push('cotation du '+n);if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
   return out;}
+function missingStep(){const s=D.seance,k=new Set();
+  if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');if(!echaufVal())k.add(echaufIdx()<0?'bilan':'prevu');
+  if(!s.noGene&&FINGERS.some(([f])=>s.gene[f]==null||s.gene[f]===''))k.add('fin');
+  if(s.blocs.some(b=>!b.cot||!b.ok||(b.ok==='Non'&&!b.cause)))k.add('blocs');
+  return wizSteps().findIndex(([x])=>k.has(x));}
 const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const numIn=(key,val,step=1,ph='')=>'<div class="num"><button type="button" data-dec="'+key+'" data-step="'+step+'" aria-label="moins">−</button><input type="number" inputmode="decimal" data-f="'+key+'" value="'+esc(val??'')+'" placeholder="'+esc(ph)+'"><button type="button" data-inc="'+key+'" data-step="'+step+'" aria-label="plus">+</button></div>';
 const fingers=(pfx,obj,autre)=>FINGERS.map(([k,l])=>'<div class="finger"><span>'+l+'</span>'+chips(pfx+'.'+k,R(0,10),obj[k]??'','hot')+'</div>').join('')+'<label class="l">Autre gêne (doigt, épaule, coude…)</label><input type="text" data-f="'+pfx+'Autre" value="'+esc(autre||'')+'" placeholder="Rien">';
@@ -455,22 +479,22 @@ function viewMatin(){const m=D.matin;
 
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
-  h+='<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
+  h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
   '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
   (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
   '</section>';
   if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
-    h+='<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
+    h+='\x01prevu\x02<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
     steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details><div class="tri">'+
       [['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'" data-k="seance.steps.'+i+'.st" data-v="'+l+'" aria-pressed="'+(v.st===l)+'">'+l+'</button>').join('')+'</div>'+
       (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'}).join('')+
     (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';}
   const g=s.gain;
-  h+='<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
+  h+='\x01renfo\x02<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
-  h+='<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
+  h+='\x01blocs\x02<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
   s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
     chips(P+'pl',PLANCHES,b.pl)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
@@ -493,7 +517,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
 '</section>';
   const ad=autoDuree();
-  h+='<section class="card"><h3>Bilan</h3><label class="l">Échauffement fait ?</label>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf)+
+  h+='\x01bilan\x02<section class="card"><h3>Bilan</h3>'+(echaufIdx()<0?'<label class="l">Échauffement fait ?</label>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf):'')+
   '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
   (ad!=null?'<p class="hint">Durée calculée : '+hhmm(ad)+(s.depart?'':' (jusqu\'à maintenant, l\'heure de départ sera notée à l\'envoi)')+'. Touche une durée ci-dessous seulement pour la corriger.</p>':'<p class="hint">Mets l\'heure d\'arrivée et de départ, ou la durée directement.</p>')+
   '<label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,ad!=null?String(ad):(p?.duree||'0'))+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
@@ -501,11 +525,11 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<label class="l">Meilleure perf du jour</label><input type="text" data-f="seance.perf" value="'+esc(s.perf)+'" placeholder="'+esc(bestGuess()||'Ex. Titan Fall 7A+ enchaîné')+'">'+
   '<label class="l">Ressenti</label><textarea data-f="seance.ressenti" placeholder="Facultatif">'+esc(s.ressenti)+'</textarea></section>';
   const m=D.matin;
-  h+='<section class="card"><h3>Gêne pendant et après, sur 10</h3><div style="margin-bottom:6px">'+chips('seance.noGene',['Aucune gêne'],s.noGene?'Aucune gêne':'','hot')+'</div>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>';
+  h+='\x01fin\x02<section class="card"><h3>Gêne pendant et après, sur 10</h3><div style="margin-bottom:6px">'+chips('seance.noGene',['Aucune gêne'],s.noGene?'Aucune gêne':'','hot')+'</div>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>';
   if(m.forme==null||m.sommeil==null)h+='<section class="card"><h3>Forme et sommeil du matin</h3><label class="l">Forme</label>'+chips('matin.forme',R(1,5),m.forme)+'<label class="l">Sommeil</label>'+chips('matin.sommeil',R(1,5),m.sommeil)+'</section>';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
-  return h;}
+  return wizard(h);}
 const capOpen=Object.assign({chat:true},load('coach:discopen')||{});
 function capBlock(k,tip){const open=capOpen[k]||images[k].length>0;
   return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>Capture (facultatif)'+(images[k].length?' · '+images[k].length+' image'+(images[k].length>1?'s':''):'')+'</h3></summary>'+
@@ -532,14 +556,14 @@ async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==und
   try{const r=await api({action:'plans',from:m,to:e});for(let i=0;i<7;i++){const d=addDays(m,i);cache.plans[d]=(r.plans||{})[d]||[];}save('coach:plans',cache);render();}catch(err){}}
 
 function render(){renderPlan();
-  ['matin','seance','semaine','blocs','discussion','profil','reglages'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['semaine','blocs','discussion','profil','reglages'].includes(tab));
+  ['matin','seance','semaine','blocs','discussion','profil','reglages'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['semaine','blocs','discussion','reglages'].includes(tab));
   $('plan').classList.toggle('offtab',tab==='profil'||tab==='blocs'||tab==='reglages');
   if(tab==='reglages'){if($('setupbox').parentNode!==$('v-reglages')){$('v-reglages').appendChild($('setupbox'));$('setup').hidden=true;fillSetup();}$('setupbox').querySelector('h2').textContent='Connexion';$('cfghint').textContent='Les réglages de connexion au script Google et tes salles. Les envois en attente apparaissent en haut de l\'écran.';}
   else if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='semaine'||tab==='blocs'||tab==='reglages';
-  $('go').textContent=busy?'Envoi…':tab==='profil'?'Enregistrer le profil':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
-  $('go').disabled=busy;if(tab==='profil'){const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';if(tab!=='profil')$('go').classList.toggle('off',need.length>0);}
+  $('go').textContent=busy?'Envoi…':tab==='profil'?'Enregistrer le profil':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(!wizLast()?'Suivant':D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
+  $('go').disabled=busy;if(tab==='profil'){const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}$('back').hidden=!(tab==='seance'&&sstep>0);const need=tab==='seance'&&wizLast()?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';if(tab!=='profil')$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
 
 // ---------- profil ----------
@@ -633,6 +657,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='pfold'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}
   if(b.id==='usesheet'){say('Chargement…');restoreDay(true);return;}
   if(b.id==='go'){submit();}
+  if(b.id==='back'){if(sstep>0)wizGo(sstep-1);return;}
+  if(b.dataset.wz!=null){wizGo(Number(b.dataset.wz));return;}
 });
 document.addEventListener('input',e=>{const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
   if(e.target.id==='injin'){injDraft=e.target.value;updGo();return;}
@@ -668,7 +694,8 @@ async function demonte(row){const x=(cache.blocs||[]).find(y=>y.row===row);if(!x
   await enqueue({kind:'blocmaj',day,payload:{items:[{tab:'Blocs en cours',row,guardCol:10,values:listRow(x,'Démonté',x.last,x.seances,'Saisi via l\'appli le '+parisNow()+' (démonté).')}]}});}
 
 // ---------- submit ----------
-async function submit(){if(busy)return;if(tab==='seance'){const m=missingSeance();if(m.length){say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
+function wizGo(n){const d=n>sstep?'inr':'inl';sstep=n;say('');render();animate(d);window.scrollTo({top:0});}
+async function submit(){if(busy)return;if(tab==='seance'&&!wizLast()){wizGo(sstep+1);return;}if(tab==='seance'){const m=missingSeance();if(m.length){const ms=missingStep();if(ms>=0&&ms!==sstep)wizGo(ms);say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
   try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else if(tab==='profil')await sendProfil();else await sendCapture();}
   catch(e){say(errText(e)+"\nRien n'est perdu : ton brouillon reste sur ce téléphone.",'err');}
   busy=false;render();}
@@ -693,7 +720,7 @@ async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=p
     (stTxt?'Réalisée (appli) : '+stTxt+'. ':'')+
     (gl.length?'Complément : '+gl.map(x=>x.ex+' '+(x.kg?x.kg+' kg ':'')+(x.s?x.s+' x ':'')+x.r+(x.v?' ('+x.v+')':'')).join(', ')+'. ':'')+
     (s.blocs.length?'Blocs : '+s.blocs.map(blocTxt).join(' ; ')+'. ':'')+
-    (s.echauf?'Échauffement : '+s.echauf.toLowerCase()+'. ':'')+(s.arrivee?'Sur place de '+s.arrivee+(s.depart?' à '+s.depart:'')+'.':'');
+    (echaufVal()?'Échauffement : '+echaufVal().toLowerCase()+'. ':'')+(s.arrivee?'Sur place de '+s.arrivee+(s.depart?' à '+s.depart:'')+'.':'');
   const allDone=steps.length&&steps.every((_,i)=>s.steps[i]?.st==='Fait');
   const suivie=!p?'Hors plan':allDone?'Oui':'Adaptée';
   const lieu=s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);
