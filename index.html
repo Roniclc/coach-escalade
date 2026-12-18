@@ -205,10 +205,10 @@ details[open]>:not(summary){animation:open .22s ease-out}
   <button type="button" id="menu" aria-label="Plus" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Plus</span></button>
   <button role="tab" id="t-matin" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><span>Matin</span></button>
   <button role="tab" id="t-seance" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2.5 19.5l6.5-11 3.6 6 2.4-3.5 6.5 8.5z"/><path d="M7.3 11.4l1.7 1.3 1.6-1.4"/></svg><span>Séance</span></button>
-  <button role="tab" id="t-semaine" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg><span>Semaine</span></button>
 </div></nav>
 <div id="drawer" hidden><div class="dback" id="dback"></div><aside role="tablist" aria-label="Plus">
   <div class="dhead"><img src="logo.png" alt=""><b>Bloach</b></div>
+  <button role="tab" id="t-semaine" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg><span>Calendrier</span></button>
   <button role="tab" id="t-blocs" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg><span>Blocs</span></button>
   <button role="tab" id="t-discussion" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/></svg><span>Discussion</span></button>
   <button role="tab" id="t-profil" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.1-6 7.5-6s6.3 2 7.5 6"/></svg><span>Profil</span></button>
@@ -528,7 +528,7 @@ async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==und
   try{const r=await api({action:'plans',from:m,to:e});for(let i=0;i<7;i++){const d=addDays(m,i);cache.plans[d]=(r.plans||{})[d]||[];}save('coach:plans',cache);render();}catch(err){}}
 
 function render(){renderPlan();
-  ['matin','seance','semaine','blocs','discussion','profil'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['blocs','discussion','profil'].includes(tab));
+  ['matin','seance','semaine','blocs','discussion','profil'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['semaine','blocs','discussion','profil'].includes(tab));
   $('plan').classList.toggle('offtab',tab==='profil'||tab==='blocs');
   if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
