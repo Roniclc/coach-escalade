@@ -354,7 +354,7 @@ let flushing=false,lastErr='';
 async function enqueue(job){
   if(job.kind==='seance'){for(const j of await jobsAll())if(j.kind==='seance'&&j.day===job.day){job.payload.captures=(j.payload.captures||[]).concat(job.payload.captures||[]);await jobDel(j.id);}}
   job.created=parisNow();await jobAdd(job);await showQueue();return flush(true);}
-function applyResult(job,res){if(job.kind==='setprofil'||job.kind==='addtest'){profilDone(job,res);return;}if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:'Ronan',text:job.payload.text,statut:'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
+function applyResult(job,res){if(job.kind==='setprofil'||job.kind==='addtest'){profilDone(job,res);return;}if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:cfg().nom||'Moi',text:job.payload.text,statut:res.coach==='limite'?'Limite atteinte':'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
   if(job.kind==='matin')st.sent.matin=job.created;
   if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
     const nx=job.payload.nEx??(res.rows.length-1-nb);const lr=res.rows.slice(1+nb+nx);const listRows=[];(job.payload.listIdx||[]).forEach((bi,k)=>{listRows[bi]=lr[k];});
@@ -369,7 +369,7 @@ function doneText0(job,res){
   if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
   if(job.kind==='setprofil')return job.payload.entretien?'Entretien de départ enregistré dans ton profil.'+(res&&res.coach==='programme'?' Le coach prépare ton programme : il arrive dans les messages du coach et le Calendrier, en général en quelques minutes.':''):'Profil enregistré.';
   if(job.kind==='addtest')return job.payload.note?'Résultat de force enregistré.':'Nouveau record enregistré.';
-  if(job.kind==='question')return 'Message envoyé.';
+  if(job.kind==='question')return res&&res.coach==='limite'?(res.limite||'Limite de messages atteinte.'):'Message envoyé.';
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées.';
   if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive.'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
   return 'Séance du '+nice(job.day)+' enregistrée.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
@@ -392,7 +392,7 @@ let chatDraft=localStorage.getItem('coach:chatdraft')||'',pendingQ=[];
 function feedHtml(){const rows=(cache.chat||[]).slice();
   const when=a=>a?esc(a.slice(8,10)+'/'+a.slice(5,7)+' '+a.slice(11,16)):'';
   const bub=(me,head,text,cls)=>'<div class="bub '+(me?'me':'co')+(cls?' '+cls:'')+'"><small>'+head+'</small>'+esc(text)+'</div>';
-  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':''),m.text);}).join('');
+  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':'')+(me&&/limite/i.test(m.statut)?' · limite atteinte, pas de réponse':''),m.text);}).join('');
   h+=pendingQ.map(j=>bub(true,'Toi · '+when(j.payload.stamp)+' · pas encore envoyé',j.payload.text,'wait')).join('');
   return h||'<p class="hint">Pose ta question au coach ici. Elle s\'écrit dans l\'onglet Discussion du Sheet, et sa réponse apparaît ici quelques minutes après.</p>';}
 function histHtml(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:(a.at<b.at?1:-1));
