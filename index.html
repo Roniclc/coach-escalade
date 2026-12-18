@@ -667,7 +667,9 @@ const pmchips=(k,list)=>mchips('pf:'+k,list,plist(k));
 const pin=(k,lab,o={})=>'<label class="l">'+esc(lab)+'</label>'+(o.long?'<textarea rows="'+(o.rows||2)+'" data-pf="'+esc(k)+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>'+esc(pval(k))+'</textarea>':'<input type="text"'+(o.num?' inputmode="decimal"':'')+' data-pf="'+esc(k)+'" value="'+esc(pval(k))+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>');
 const scoreMap=k=>{const o={};String(pval(k)||'').split(/\s*;\s*/).forEach(x=>{const m=x.match(/^(.*?)\s*:\s*(\d+)/);if(m)o[m[1].trim()]=m[2];});return o;};
 const scoreRows=(k,list)=>{const o=scoreMap(k);return list.map(([n,l])=>'<label class="l">'+esc(l)+'</label><div class="chips sc10">'+['1','2','3','4','5','6','7','8','9','10'].map(v=>'<button type="button" class="chip" data-sc="'+esc(k)+'" data-n="'+esc(n)+'" data-v="'+v+'" aria-pressed="'+(o[n]===v)+'">'+v+'</button>').join('')+'</div>').join('');};
-const entDone=()=>!!String(PR.fields[ENT]||'').trim();
+// Entretien fait, ou infos déjà connues du coach (profil rempli avant l'appli) : on ne le propose pas
+const ENT_KEYS=['Discipline principale','Années de pratique régulière','Niveau max bloc','Séances possibles par semaine','Objectif court terme (3 mois)'];
+const entDone=()=>!!String(PR.fields[ENT]||'').trim()||ENT_KEYS.filter(k=>String(PR.fields[k]||'').trim()).length>=4;
 function entMissing(){const out=[],need=[['Discipline principale','discipline','grimpe'],['Années de pratique régulière','années de pratique','grimpe'],['Séances possibles par semaine','séances par semaine','dispo'],["Durée type d'une séance (min)",'durée d\'une séance','dispo'],['Objectif court terme (3 mois)','objectif à 3 mois','obj'],['Poids de corps (kg)','poids','sante']];
   need.forEach(([k,l,st])=>{if(!String(pval(k)??'').trim())out.push([l,st]);});
   if(!String(pval('Niveau max bloc (après travail)')||'').trim()&&!String(pval('Niveau max voie (après travail)')||'').trim())out.push(['niveau max en bloc ou en voie','grimpe']);
@@ -936,6 +938,8 @@ let gpoll=null;
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 function stopPoll(){if(gpoll){clearTimeout(gpoll.t);gpoll=null;}}
 function onboard(email){const k='coach:onb:'+String(email).toLowerCase();if(localStorage.getItem(k))return;
+  Promise.resolve().then(loadProfil).catch(()=>{}).then(()=>{if(PR.at&&entDone()){localStorage.setItem(k,'1');return;}onbShow(k);});}
+function onbShow(k){
   const o=document.createElement('div');o.id='onb';o.className='onb';
   o.innerHTML='<div class="card"><h3>Bienvenue sur Bloach'+(cfg().nom?', '+esc(cfg().nom):'')+' !</h3><p>As-tu déjà fait ton bilan de départ (l\'entretien et tes tests) ? C\'est avec lui que le coach prépare ton programme.</p>'+
     '<button type="button" class="pri" id="onbno">Non, m\'y emmener</button><button type="button" class="add" id="onbyes">Oui, c\'est déjà fait</button></div>';
