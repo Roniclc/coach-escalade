@@ -351,7 +351,7 @@ let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityS
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
   if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
-  if(job.kind==='setprofil')return job.payload.entretien?'Entretien de départ enregistré dans ton profil.':'Profil enregistré.';
+  if(job.kind==='setprofil')return job.payload.entretien?'Entretien de départ enregistré dans ton profil.'+(res&&res.coach==='programme'?' Le coach prépare ton programme : il arrive dans les messages du coach et le Calendrier, en général dans l\'heure.':''):'Profil enregistré.';
   if(job.kind==='addtest')return job.payload.note?'Résultat de force enregistré.':'Nouveau record enregistré.';
   if(job.kind==='question')return 'Message envoyé.';
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées.';
