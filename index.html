@@ -62,6 +62,7 @@ button.meta .chev::before{content:'−'}
 .plan h2{font-size:24px;margin:4px 0}
 .plan details{margin-top:6px;font-size:14px;color:#dfe7f3}
 .msg{margin-top:10px;background:#ffffff1a;border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:15px;color:#fff;white-space:pre-line}
+.msg .golnk{display:block;margin-top:10px;background:none;border:1px solid #ffffff66;color:#fff;border-radius:9px;padding:7px 12px;font:600 15px -apple-system,system-ui,sans-serif;cursor:pointer}
 .msg small{display:block;color:var(--sky);font-weight:600;margin-bottom:4px;white-space:normal}
 .plan summary{cursor:pointer;color:var(--sky);min-height:32px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:max(4px,calc(env(safe-area-inset-bottom) - 16px))}
@@ -406,10 +407,13 @@ const b64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String
 async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i++;out.push({title:'Coach '+day+' '+(k==='capture'?(D.cap.type||'capture'):k==='matin'?'matin':'séance')+' '+parisStamp().slice(11).replace(':','h')+(images[k].length>1?' ('+i+')':'')+'.jpg',b64:await b64(im.blob)});}return out;}
 // ---------- discussion ----------
 let chatDraft=localStorage.getItem('coach:chatdraft')||'',pendingQ=[];
-function feedHtml(){const rows=(cache.chat||[]).slice();
+function feedHtml(){const seen=new Set();
+  const rets=(cache.retours||[]).concat(cache.msgs||[]).filter(isRet).filter(m=>{const k=m.day+'|'+m.at+'|'+m.text;if(seen.has(k))return false;seen.add(k);return true;})
+    .map(m=>({at:m.at||'',from:'Coach',text:m.text,ret:m}));
+  const rows=(cache.chat||[]).concat(rets).sort((a,b)=>String(a.at).slice(0,16)<String(b.at).slice(0,16)?-1:String(a.at).slice(0,16)>String(b.at).slice(0,16)?1:0);
   const when=a=>a?esc(a.slice(8,10)+'/'+a.slice(5,7)+' '+a.slice(11,16)):'';
   const bub=(me,head,text,cls)=>'<div class="bub '+(me?'me':'co')+(cls?' '+cls:'')+'"><small>'+head+'</small>'+esc(text)+'</div>';
-  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':'')+(me&&/limite/i.test(m.statut)?' · limite atteinte, pas de réponse':''),m.text);}).join('');
+  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+(m.ret?' · '+esc(m.ret.type||'Retour')+(m.ret.day&&m.ret.day!==String(m.at).slice(0,10)?' du '+esc(nice(m.ret.day)):''):'')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':'')+(me&&/limite/i.test(m.statut)?' · limite atteinte, pas de réponse':''),m.text);}).join('');
   h+=pendingQ.map(j=>bub(true,'Toi · '+when(j.payload.stamp)+' · pas encore envoyé',j.payload.text,'wait')).join('');
   return h||'<p class="hint">Pose ta question au coach ici. Elle s\'écrit dans l\'onglet Discussion du Sheet, et sa réponse apparaît ici quelques minutes après.</p>';}
 function histHtml(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:(a.at<b.at?1:-1));
@@ -442,7 +446,7 @@ function splitSteps(c){
   return{pre,steps};}
 function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?1:-1);const today=iso(new Date());
   const mine=all.filter(m=>m.day===day);
-  const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'</div>';
+  const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'<button type="button" class="golnk" data-gochat="1">Répondre dans Discussion</button></div>';
   const list=mine;
   $('pmsgs').textContent=list.length?' · '+list.length+' message'+(list.length>1?'s':'')+' du coach':'';
   $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?'Afficher seulement le dernier':'Afficher les '+(list.length-1)+' autres messages')+'</button>':'');}
@@ -772,6 +776,7 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='addb'){D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°'});persist();render();return;}
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();if(tab==='retours')loadRetours();return;}
+  if(b.dataset.gochat){$('drawer').hidden=true;tab='discussion';capOpen.chat=true;say('');render();animate('in');if(navigator.onLine)refreshPlans();setTimeout(()=>{const f=$('chatin');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});},120);return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
@@ -841,7 +846,7 @@ function placeBlock(b,i){const k=bKind(b),au=bAutre(b);
   (k==='Board'?'<select class="bdsel" data-i="'+i+'" style="margin-top:8px">'+BLIST.map(x=>'<option'+((au?x==='Autre':x===(b.pl||BLIST[0]))?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
     (au?'<input type="text" data-f="seance.blocs.'+i+'.bdAutre" value="'+esc(b.bdAutre||'')+'" placeholder="Nom du board (ex. Grasshopper)" style="margin-top:8px">':''):'');}
 // Retours du coach sur les séances (onglet du menu Plus + carte en fin de séance)
-const isRet=m=>/retour|bilan/i.test(m.type||'');
+function isRet(m){return /retour|bilan/i.test(m.type||'');}
 function retList(){const seen=new Set(),out=[];(cache.retours||[]).concat(cache.msgs||[]).filter(isRet).forEach(m=>{const k=m.day+'|'+m.at+'|'+m.text;if(!seen.has(k)){seen.add(k);out.push(m);}});return out.sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:(a.at<b.at?1:-1));}
 function retourCard(){const l=retList().filter(m=>m.day===day);
   return '<section class="card"><details class="capd" data-capd="ret"'+(capOpen.ret!==false?' open':'')+'><summary><h3>Retour du coach'+(l.length?'':' · en attente')+'</h3></summary>'+
