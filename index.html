@@ -256,8 +256,8 @@ details.adv{margin-top:14px}details.adv summary{color:var(--mute);cursor:pointer
   <button type="button" id="glogin" class="gbtn">Se connecter avec Google</button>
   <button type="button" id="glogout" class="lnk" hidden>Se déconnecter</button>
   <p id="gmsg" class="hint"></p>
-  <label class="l" for="cfgsal">Tes salles, séparées par des virgules (la première est celle par défaut)</label><input type="text" id="cfgsal" autocomplete="off" placeholder="Ex. Ma salle, Salle du week-end">
-  <button type="button" id="salsave">Enregistrer les salles</button>
+  <div id="salbox"><label class="l" for="cfgsal">Tes salles, séparées par des virgules (la première est celle par défaut)</label><input type="text" id="cfgsal" autocomplete="off" placeholder="Ex. Ma salle, Salle du week-end">
+  <button type="button" id="salsave">Enregistrer les salles</button></div>
   <details class="adv" id="cfgadv"><summary>Réglage manuel (adresse et code secret)</summary>
   <label class="l" for="cfgurl">Adresse du script Google (finit par /exec)</label><input type="text" id="cfgurl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
   <label class="l" for="cfgsec">Code secret</label><input type="text" id="cfgsec" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -583,7 +583,7 @@ async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==und
 function render(){renderPlan();
   ['matin','seance','semaine','blocs','discussion','profil','reglages'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['semaine','blocs','discussion','reglages'].includes(tab));
   $('plan').classList.toggle('offtab',tab==='profil'||tab==='blocs'||tab==='reglages');
-  if(tab==='reglages'){if($('setupbox').parentNode!==$('v-reglages')){$('v-reglages').appendChild($('setupbox'));$('setup').hidden=true;fillSetup();}$('setupbox').querySelector('h2').textContent='Connexion';$('cfghint').textContent='Ton compte et tes salles. Les envois en attente apparaissent en haut de l\'écran.';}
+  if(tab==='reglages'){if($('setupbox').parentNode!==$('v-reglages')){$('v-reglages').appendChild($('setupbox'));$('setup').hidden=true;fillSetup();}$('setupbox').querySelector('h2').textContent='Connexion';$('salbox').hidden=false;$('cfghint').textContent='Ton compte et tes salles. Les envois en attente apparaissent en haut de l\'écran.';}
   else if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='semaine'||tab==='blocs'||tab==='reglages';
@@ -833,7 +833,7 @@ function fillSetup(){const c=cfg();$('cfgurl').value=c.url||'';$('cfgsec').value
   $('gstate').textContent=c.session?'Connecté'+(c.nom?' : '+c.nom:'')+(c.email?' ('+c.email+')':'')+'.':c.secret?'Connecté avec le code secret.':'';
   $('glogin').textContent=c.session?'Changer de compte Google':'Se connecter avec Google';$('glogout').hidden=!c.session;}
 function showSetup(){if(ready()){$('drawer').hidden=true;if(tab!=='reglages'){tab='reglages';say('');render();animate('in');}return;}
-  $('setup').appendChild($('setupbox'));$('setupbox').querySelector('h2').textContent="Réglage de l'appli";$('cfghint').textContent="Connecte-toi une seule fois avec ton compte Google.";fillSetup();$('setup').hidden=false;}
+  $('setup').appendChild($('setupbox'));$('salbox').hidden=true;$('setupbox').querySelector('h2').textContent="Réglage de l'appli";$('cfghint').textContent="Connecte-toi une seule fois avec ton compte Google.";fillSetup();$('setup').hidden=false;}
 $('cfgsave').addEventListener('click',async()=>{const url=$('cfgurl').value.trim(),secret=$('cfgsec').value.trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){$('cfgmsg').textContent="L'adresse doit ressembler à https://script.google.com/macros/s/…/exec";return;}
   if(!secret){$('cfgmsg').textContent='Colle le code secret.';return;}
