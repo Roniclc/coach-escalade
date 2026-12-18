@@ -141,6 +141,7 @@ textarea{min-height:70px;resize:vertical}
 .bloc .bft{all:unset;cursor:pointer;flex:1;display:flex;align-items:baseline;gap:6px;min-width:0;padding:4px 0}
 .bloc .bft .pm{font-weight:700;color:var(--acc);width:1em;flex:none}
 .bloc.bf .bbody{display:none}
+.bfb{all:unset;cursor:pointer;display:block;width:100%;text-align:center;margin-top:12px;padding:10px 0 4px;border-top:1px solid var(--line);color:var(--mute);font-weight:600}
 .tmd{font:700 60px/1.1 "Barlow Condensed",Barlow,sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 10px}
 .tmset{justify-content:center;align-items:center;gap:8px}
 .tmset b{min-width:2.2ch;text-align:center;font-size:20px}
@@ -281,6 +282,8 @@ const TYPES=['Bloc','Voie','Extérieur','Technique','Poutre','Renforcement','End
 const LIEUX_=()=>{const l=(cfg().salles||'').split(',').map(x=>x.trim()).filter(Boolean);return (l.length?l:['Ma salle']).concat(['Autre']);};
 const PLANCHES=['Moonboard 2024 à 40°','Kilter','Spray wall','Salle','Extérieur'];
 const BOARD=['6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A'];
+const MOON=['6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B','8B+'];
+const isFlash=b=>!!b.flash||Number(b.ess)===1;
 const GRADES={
   'Chiffres (niveau 1, 2, 3…)':Array.from({length:10},(_,i)=>'Niveau '+(i+1)),
   'Fontainebleau (6A, 6B…)':['4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B'],
@@ -483,7 +486,7 @@ function echaufVal(){const s=D.seance,i=echaufIdx();if(i<0)return s.echauf;const
 function missingSeance(){const s=D.seance,out=[];
   if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!echaufVal())out.push('échauffement');
   if(!s.noGene&&FINGERS.some(([k])=>s.gene[k]==null||s.gene[k]===''))out.push('gêne aux doigts (ou « Aucune gêne »)');
-  s.blocs.forEach((b,i)=>{const n='bloc '+(i+1);if(!b.cot)out.push('cotation du '+n);if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
+  s.blocs.forEach((b,i)=>{const n=(b.nom||'').trim()||'bloc '+(i+1);if(!b.cot)out.push('cotation ('+n+')');if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
   return out;}
 function missingStep(){const s=D.seance,k=new Set();
   if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');if(!echaufVal())k.add('bilan');
@@ -536,7 +539,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
   h+='\x01blocs\x02<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):/^Moonboard/.test(b.pl||'')?MOON:BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
     chips(P+'pl',PLANCHES,b.pl)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
     (b.src==='Déjà essayé'?'<select class="refsel" data-i="'+i+'" style="margin-top:8px"><option value="">Choisis le bloc…</option>'+lst.concat(b.ref&&!lst.some(x=>x.row===b.ref)?[{row:b.ref,nom:b.nom,cot:b.cot}]:[]).map(x=>'<option value="'+x.row+'"'+(x.row===b.ref?' selected':'')+'>'+esc(x.nom+(x.cot?' · '+x.cot:''))+'</option>').join('')+'</select>'+(b.ref?'<p class="hint">Essayé '+esc(b.refSeances||1)+' séance'+((b.refSeances||1)>1?'s':'')+' avant, depuis le '+esc(nice(b.refDate))+'.</p>':''):
@@ -546,7 +549,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
     (b.cot==='Autre'&&cot.includes('Autre')?'<input type="text" data-f="seance.blocs.'+i+'.cotAutre" value="'+esc(b.cotAutre||'')+'" placeholder="Couleur ou cotation (ex. rose, gris)" style="margin-top:8px">':'')+
     '<label class="l">Style</label>'+mchips(P+'styles',STYLES,b.styles)+
-    '<label class="l">Essais</label>'+numIn('seance.blocs.'+i+'.ess',b.ess,1,'0')+
+    '<label class="l">Essais</label><div class="row g"><button type="button" class="chip" data-flash="'+i+'" aria-pressed="'+isFlash(b)+'">⚡ Flash</button>'+(isFlash(b)?'':numIn('seance.blocs.'+i+'.ess',b.ess,1,'2'))+'</div>'+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
     (b.ok==='Non'?'<label class="l">Mouvement de chute</label><input type="text" data-f="seance.blocs.'+i+'.mvt" value="'+esc(b.mvt||'')+'" placeholder="Ex. dernier mouvement, jeté vers le plat">'+
       '<label class="l">Cause</label>'+chips('seance.blocs.'+i+'.cause',CAUSES,b.cause)+
@@ -554,7 +557,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
       '<div style="margin-top:10px">'+chips(P+'dec',['Décomposer'],b.dec)+'</div>'+
       (b.dec?'<label class="l">Mouvements qui manquent <span class="hint">(0 = tous faits séparément)</span></label>'+numIn(P+'manque',b.manque,1,'0'):'')+
       '<p class="hint">'+(b.ref?'Il reste dans tes blocs en cours.':'Il sera ajouté à tes blocs en cours.')+'</p>':'')+
-    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'</div></div>'}).join('')+
+    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'<button type="button" class="bfb" data-bf="'+i+'">− Replier ce bloc</button></div></div>'}).join('')+
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
 '</section>'+timerBlock();
   const ad=autoDuree();
@@ -747,12 +750,13 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
     if(/^seance\.gene\./.test(k))D.seance.noGene=false;
     if(/\.src$/.test(k)&&v==='Nouveau'){const bl=getP(k.slice(0,-4));if(bl){delete bl.ref;delete bl.refDate;delete bl.refSeances;}}
     setP(k,String(getP(k))===String(v)?null:v);render();return;}
-  if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const cur=Number(getP(k))||0;setP(k,Math.max(0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
+  if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const bk=/\.blocs\.\d+\.ess$/.test(k);const cur=Number(getP(k))||(bk?(b.dataset.inc?1:2):0);setP(k,Math.max(bk?2:0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
   if(b.dataset.tm){tmCmd(b.dataset.tm);return;}
-  if(b.dataset.bf){const x=D.seance.blocs[Number(b.dataset.bf)];if(x){x.fold=!x.fold;persist();render();}return;}
-  if(b.id==='addb'){D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
+  if(b.dataset.bf){const i=Number(b.dataset.bf),x=D.seance.blocs[i];if(x){const low=b.classList.contains('bfb');x.fold=!x.fold;persist();render();if(low){const t=document.querySelector('.bft[data-bf="'+i+'"]');t&&t.closest('.bloc').scrollIntoView({block:'center',behavior:'smooth'});}}return;}
+  if(b.dataset.flash){const x=D.seance.blocs[Number(b.dataset.flash)];if(x){if(isFlash(x)){x.flash=false;x.ess=2;}else{x.flash=true;x.ess=1;x.ok='Oui';}persist();render();}return;}
+  if(b.id==='addb'){D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°'});persist();render();return;}
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
@@ -807,9 +811,9 @@ function tmCmd(c){
   else{TM.dur=Math.min(5940,Math.max(15,TM.dur+Number(c)));localStorage.setItem('coach:timer',TM.dur);if(!TM.end)TM.left=0;}
   render();}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TM.end)tmTick();});
-function blocSum(b){return [cotOf(b),b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné':''].filter(Boolean).join(' · ');}
+function blocSum(b){return [cotOf(b),b.ok==='Oui'?(isFlash(b)?'⚡ flash':'enchaîné'):b.ok==='Non'?'pas enchaîné':''].filter(Boolean).join(' · ');}
 function blocHd(b,i){const sum=blocSum(b);return '<b>'+esc((b.nom||'').trim()||'Bloc '+(i+1))+'</b><span class="hint">'+(sum?' '+esc(sum):'')+'</span>';}
-function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ref?', déjà essayé avant':'');}
+function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(isFlash(b)?'flash':b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ref?', déjà essayé avant':'');}
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
   f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
