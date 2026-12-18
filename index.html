@@ -207,6 +207,8 @@ details[open]>:not(summary){animation:open .22s ease-out}
 @keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 }
 .enthead{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px}.enthead b{font-size:17px}.lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:15px;padding:4px;cursor:pointer;text-decoration:underline}.entcard{border:2px solid var(--acc)}.entcard p{margin:6px 0 12px}.entcard button{width:100%;padding:12px;border-radius:12px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:600}
+.sc10{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.sc10 .chip{min-width:0;padding:0;text-align:center;font-size:15px}
+.wz span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -604,16 +606,16 @@ function boardsHtml(){const bl=boards();let bb=bl.map((b,i)=>'<div class="brow">
 // ---------- entretien de départ ----------
 const ENT='Entretien de départ',EXPP='Expérience de la poutre',EXPL='Expérience du travail lesté',JPOSS='Jours possibles',MAT='Matériel disponible (liste)';
 const VGR=['5a','5b','5c','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','8c+','9a'];
-const ESTEPS=[['grimpe','Grimpe'],['boards','Boards'],['force','Force'],['tech','Tech.'],['dispo','Dispo'],['obj','Objectifs'],['sante','Santé']];
-const TECH=[['Dalle et adhérence','Dalle'],['Dévers et toits','Dévers'],['Réglettes','Réglettes'],['Plats','Plats'],['Pinces','Pinces'],['Mouvements dynamiques','Dynamique'],['Lecture et tactique','Lecture'],['Mental (chute, engagement)','Mental']],MOB=[['Hanches (montée de pied, écart)','Hanches'],['Épaules','Épaules'],['Chevilles','Chevilles']],TECHL='Auto-évaluation technique (1 à 5)',MOBL='Mobilité ressentie (1 à 5)';
+const ESTEPS=[['grimpe','Grimpe'],['boards','Boards'],['force','Force'],['tech','Autoéval'],['dispo','Dispo'],['obj','Objectifs'],['sante','Santé']];
+const TECH=[['Dalle et adhérence','Dalle'],['Dévers et toits','Dévers'],['Réglettes','Réglettes'],['Plats','Plats'],['Pinces','Pinces'],['Mouvements dynamiques','Dynamique'],['Lecture et tactique','Lecture'],['Mental (chute, engagement)','Mental']],MOB=[['Hanches (montée de pied, écart)','Hanches'],['Épaules','Épaules'],['Chevilles','Chevilles']],TECHL='Auto-évaluation technique (1 à 10)',MOBL='Mobilité ressentie (1 à 10)';
 const MATL=['Salle de bloc','Salle de voie','Moonboard','Kilter','Tension Board','Spray wall','Pan','Poutre','Lests','Barre de traction','Élastiques','Falaise ou bloc proche'];
 let entOn=false,estep=0,entForce=load('coach:entforce')||{};
 const pchips=(k,list)=>chips('pf:'+k,list,pval(k));
 const plist=k=>String(pval(k)||'').split(/\s*,\s*/).filter(Boolean);
 const pmchips=(k,list)=>mchips('pf:'+k,list,plist(k));
 const pin=(k,lab,o={})=>'<label class="l">'+esc(lab)+'</label>'+(o.long?'<textarea rows="'+(o.rows||2)+'" data-pf="'+esc(k)+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>'+esc(pval(k))+'</textarea>':'<input type="text"'+(o.num?' inputmode="decimal"':'')+' data-pf="'+esc(k)+'" value="'+esc(pval(k))+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>');
-const scoreMap=k=>{const o={};String(pval(k)||'').split(/\s*;\s*/).forEach(x=>{const m=x.match(/^(.*?)\s*:\s*(\d)/);if(m)o[m[1].trim()]=m[2];});return o;};
-const scoreRows=(k,list)=>{const o=scoreMap(k);return list.map(([n,l])=>'<label class="l">'+esc(l)+'</label><div class="chips">'+['1','2','3','4','5'].map(v=>'<button type="button" class="chip" data-sc="'+esc(k)+'" data-n="'+esc(n)+'" data-v="'+v+'" aria-pressed="'+(o[n]===v)+'">'+v+'</button>').join('')+'</div>').join('');};
+const scoreMap=k=>{const o={};String(pval(k)||'').split(/\s*;\s*/).forEach(x=>{const m=x.match(/^(.*?)\s*:\s*(\d+)/);if(m)o[m[1].trim()]=m[2];});return o;};
+const scoreRows=(k,list)=>{const o=scoreMap(k);return list.map(([n,l])=>'<label class="l">'+esc(l)+'</label><div class="chips sc10">'+['1','2','3','4','5','6','7','8','9','10'].map(v=>'<button type="button" class="chip" data-sc="'+esc(k)+'" data-n="'+esc(n)+'" data-v="'+v+'" aria-pressed="'+(o[n]===v)+'">'+v+'</button>').join('')+'</div>').join('');};
 const entDone=()=>!!String(PR.fields[ENT]||'').trim();
 function entMissing(){const out=[],need=[['Discipline principale','discipline','grimpe'],['Années de pratique régulière','années de pratique','grimpe'],['Séances possibles par semaine','séances par semaine','dispo'],["Durée type d'une séance (min)",'durée d\'une séance','dispo'],['Objectif court terme (3 mois)','objectif à 3 mois','obj'],['Poids de corps (kg)','poids','sante']];
   need.forEach(([k,l,st])=>{if(!String(pval(k)??'').trim())out.push([l,st]);});
@@ -634,7 +636,7 @@ function viewEntretien(){const st=ESTEPS;if(estep>=st.length)estep=st.length-1;
   else if(k==='force'){let b='';FT.forEach(([t,lab,u])=>{const best=PR.best?.[t];b+='<label class="l">'+esc(lab)+(best?' <span class="psub">record noté : '+esc(recTxt(t,u).split(' · ')[0])+'</span>':'')+'</label><input type="number" inputmode="decimal" step="0.5" data-ef="'+esc(t)+'" value="'+esc(entForce[t]??'')+'" placeholder="'+(u==='lest'?'Lest en kg (négatif si délesté)':u==='s'?'Secondes':'Répétitions')+'">';});
     h+=card('Force',b,'Seulement ce que tu as déjà mesuré. Laisse vide le reste : le coach te proposera les tests qui manquent.')+
     card('Ton expérience','<label class="l">Poutre (suspensions)</label>'+pchips(EXPP,['Jamais','Moins d\'1 an','1 à 3 ans','Plus de 3 ans'])+'<label class="l">Travail lesté</label>'+pchips(EXPL,['Jamais','Moins d\'1 an','1 à 3 ans','Plus de 3 ans']),'Ça décide des tests et des exercices que le coach peut te proposer sans risque.');}
-  else if(k==='tech')h+=card('Technique',scoreRows(TECHL,TECH),'Note-toi de 1 (gros point faible) à 5 (point fort). Au feeling, pas besoin d\'être précis.')+card('Mobilité',scoreRows(MOBL,MOB),'1 = très raide, 5 = très souple. Le coach te proposera des tests de mobilité plus tard pour suivre tes progrès.');
+  else if(k==='tech')h+=card('Auto-évaluation technique',scoreRows(TECHL,TECH),'Note-toi de 1 (gros point faible) à 10 (point fort). Au feeling, pas besoin d\'être précis.')+card('Mobilité ressentie',scoreRows(MOBL,MOB),'1 = très raide, 10 = très souple. Le coach te proposera des tests de mobilité plus tard pour suivre tes progrès.');
   else if(k==='dispo')h+=card('Tes disponibilités','<label class="l">Séances possibles par semaine</label>'+pchips('Séances possibles par semaine',['1','2','3','4','5','6','7'])+
     '<label class="l">Durée d\'une séance (min)</label>'+pchips("Durée type d'une séance (min)",['45','60','90','120','150','180'])+
     '<label class="l">Jours possibles</label>'+pmchips(JPOSS,['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']))+
