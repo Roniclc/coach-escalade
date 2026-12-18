@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14213d">
+<title>Connexion à Bloach</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f8,#0d1524);--card:light-dark(#fff,#16213a);--ink:light-dark(#14213d,#e9eef7);--mute:light-dark(#5b6b85,#9fb0cc);--ok:#2a9d8f;--bad:#d62839}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif}
+.box{background:var(--card);border-radius:18px;padding:28px 22px;max-width:360px;width:calc(100% - 40px);text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+.box img{width:72px;height:72px;border-radius:16px}
+h1{font-size:22px;margin:12px 0 6px}
+p{color:var(--mute);margin:8px 0}
+#btn{display:flex;justify-content:center;margin:18px 0 8px;min-height:44px}
+#msg.ok{color:var(--ok);font-weight:600}
+#msg.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="icon-192.png" alt="">
+  <h1>Connexion à Bloach</h1>
+  <p id="intro">Connecte-toi avec ton compte Google.</p>
+  <div id="btn"></div>
+  <p id="msg">Chargement…</p>
+</div>
+<script>
+// Page ouverte par l'appli. Elle obtient la preuve de connexion de Google et la donne au script Google de Bloach,
+// qui la vérifie et prépare la session que l'appli vient chercher.
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbwszk23XriQGaRpFot-sqJZuz82pCvnWIBRsq8QOIdyMrYgwbvJqHvlOIHkyhkusFS8/exec';
+const q = new URLSearchParams(location.search);
+const id = q.get('id') || '';
+const u = q.get('u') || '';
+const url = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u) ? u : DEFAULT_URL;
+const msg = (t, c) => { const m = document.getElementById('msg'); m.textContent = t; m.className = c || ''; };
+async function call(body) {
+  const r = await fetch(url, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'erreur du script Google');
+  return j;
+}
+async function onCredential(res) {
+  msg('Vérification…');
+  try {
+    const j = await call({ action: 'login', id, credential: res.credential });
+    document.getElementById('btn').style.display = 'none';
+    document.getElementById('intro').style.display = 'none';
+    msg("C'est bon" + (j.nom ? ', ' + j.nom : '') + ' ! Retourne dans Bloach : la connexion se termine toute seule. Tu peux fermer cette page.', 'ok');
+  } catch (e) { msg(String(e.message || e), 'bad'); }
+}
+async function start() {
+  if (!/^[a-z0-9]{16,64}$/i.test(id)) { msg("Ouvre cette page depuis l'appli Bloach (Réglages > Se connecter avec Google).", 'bad'); return; }
+  let clientId = '';
+  try { clientId = (await call({ action: 'config' })).clientId; } catch (e) { msg('Le script Google ne répond pas. Vérifie ta connexion et réessaie.', 'bad'); return; }
+  if (!clientId) { msg("La connexion Google n'est pas encore réglée dans le script.", 'bad'); return; }
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onerror = () => msg('Impossible de charger la connexion Google. Réessaie.', 'bad');
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: clientId, callback: onCredential, ux_mode: 'popup', itp_support: true });
+    google.accounts.id.renderButton(document.getElementById('btn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'fr' });
+    msg('');
+  };
+  document.head.appendChild(s);
+}
+start();
+</script>
+</body>
+</html>
