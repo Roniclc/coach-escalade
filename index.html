@@ -112,8 +112,8 @@ textarea{min-height:70px;resize:vertical}
 .capd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:32px}
 .capd>summary::-webkit-details-marker{display:none}
 .capd>summary h3{margin:0}
-.capd>summary::after{content:'▸';color:var(--mute);font-size:18px;transition:transform .15s}
-.capd[open]>summary::after{transform:rotate(90deg)}
+.capd>summary::after{content:'+';color:var(--mute);font-size:24px;line-height:1;font-weight:600;width:24px;text-align:center}
+.capd[open]>summary::after{content:'−'}
 .capd[open]>summary{margin-bottom:8px}
 .encours>span{flex:1;min-width:0}
 .encours>button{flex:none;white-space:nowrap;padding:0 0 0 4px}
