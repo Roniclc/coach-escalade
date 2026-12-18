@@ -206,6 +206,7 @@ details[open]>:not(summary){animation:open .22s ease-out}
 @keyframes fromright{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
 @keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 }
+.enthead{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px}.enthead b{font-size:17px}.lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:15px;padding:4px;cursor:pointer;text-decoration:underline}.entcard{border:2px solid var(--acc)}.entcard p{margin:6px 0 12px}.entcard button{width:100%;padding:12px;border-radius:12px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:600}
 </style>
 </head>
 <body>
@@ -348,8 +349,8 @@ let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityS
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
   if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
-  if(job.kind==='setprofil')return 'Profil enregistré.';
-  if(job.kind==='addtest')return 'Nouveau record enregistré.';
+  if(job.kind==='setprofil')return job.payload.entretien?'Entretien de départ enregistré dans ton profil.':'Profil enregistré.';
+  if(job.kind==='addtest')return job.payload.note?'Résultat de force enregistré.':'Nouveau record enregistré.';
   if(job.kind==='question')return 'Message envoyé.';
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées.';
   if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive.'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
@@ -568,8 +569,8 @@ function render(){renderPlan();
   else if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='semaine'||tab==='blocs'||tab==='reglages';
-  $('go').textContent=busy?'Envoi…':tab==='profil'?'Enregistrer le profil':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(!wizLast()?'Suivant':D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
-  $('go').disabled=busy;if(tab==='profil'){const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}$('back').hidden=!(tab==='seance'&&sstep>0);const need=tab==='seance'&&wizLast()?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';if(tab!=='profil')$('go').classList.toggle('off',need.length>0);}
+  $('go').textContent=busy?'Envoi…':tab==='profil'?(entOn?(entLast()?'Envoyer au coach':'Suivant'):'Enregistrer le profil'):tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(!wizLast()?'Suivant':D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
+  $('go').disabled=busy;if(tab==='profil'){const off=!entOn&&!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}$('back').hidden=!((tab==='seance'&&sstep>0)||(tab==='profil'&&entOn&&estep>0));const need=tab==='seance'&&wizLast()?missingSeance():tab==='profil'&&entOn&&entLast()?entMissing().map(x=>x[0]):[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';if(tab!=='profil'||entOn)$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
 
 // ---------- profil ----------
@@ -596,13 +597,64 @@ function recTxt(t,u){const b=PR.best?.[t];if(!b)return 'pas encore de résultat'
   return fmtN(b.value)+' '+(u==='s'?'s':'')+(u==='reps'?'':'')+(b.date?' · '+nice(b.date):'');}
 async function loadProfil(){if(!navigator.onLine)return;try{const r=await api({action:'profil'});PR={fields:r.fields||{},best:r.best||{},at:parisNow()};save('coach:profil',PR);profErr='';boardsList=null;if(tab==='profil')render();}
   catch(e){if(!(e instanceof NetErr)){profErr=/inconnue/i.test(errText(e))?'Le Profil a besoin du nouveau script Google : recolle Code.gs puis redéploie en « Nouvelle version ».':errText(e);if(tab==='profil')render();}}}
-function viewProfil(){const cat=(k,title,sub,body)=>'<section class="card"><details class="capd" data-capd="p-'+k+'"'+(capOpen['p-'+k]?' open':'')+'><summary><h3>'+title+(sub?'<span class="psub">'+esc(sub)+'</span>':'')+'</h3></summary>'+body+'</details></section>';
+function boardsHtml(){const bl=boards();let bb=bl.map((b,i)=>'<div class="brow"><select data-bn="'+i+'">'+BOARDS.map(x=>'<option'+(x===b.name?' selected':'')+'>'+x+'</option>').join('')+'</select><select data-bg="'+i+'"><option value="">Niveau</option>'+BGR.map(x=>'<option'+(x===b.grade?' selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" class="x" data-bx="'+i+'" aria-label="Retirer">×</button></div>'+(b.name==='Autre'?'<input type="text" data-bc="'+i+'" placeholder="Nom du board" value="'+esc(b.custom||'')+'" style="margin-top:6px">':'')).join('');
+  if(!bl.length)bb='<p class="hint">Aucun board pour l\'instant.</p>';
+  return bb+'<button type="button" class="padd" id="addboard">+ Ajouter un board</button>';}
+
+// ---------- entretien de départ ----------
+const ENT='Entretien de départ',EXPP='Expérience de la poutre',EXPL='Expérience du travail lesté',JPOSS='Jours possibles',MAT='Matériel disponible (liste)';
+const VGR=['5a','5b','5c','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','8c+','9a'];
+const ESTEPS=[['grimpe','Grimpe'],['boards','Boards'],['force','Force'],['dispo','Dispo'],['obj','Objectifs'],['sante','Santé']];
+const MATL=['Salle de bloc','Salle de voie','Moonboard','Kilter','Tension Board','Spray wall','Pan','Poutre','Lests','Barre de traction','Élastiques','Falaise ou bloc proche'];
+let entOn=false,estep=0,entForce=load('coach:entforce')||{};
+const pchips=(k,list)=>chips('pf:'+k,list,pval(k));
+const plist=k=>String(pval(k)||'').split(/\s*,\s*/).filter(Boolean);
+const pmchips=(k,list)=>mchips('pf:'+k,list,plist(k));
+const pin=(k,lab,o={})=>'<label class="l">'+esc(lab)+'</label>'+(o.long?'<textarea rows="'+(o.rows||2)+'" data-pf="'+esc(k)+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>'+esc(pval(k))+'</textarea>':'<input type="text"'+(o.num?' inputmode="decimal"':'')+' data-pf="'+esc(k)+'" value="'+esc(pval(k))+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+'>');
+const entDone=()=>!!String(PR.fields[ENT]||'').trim();
+function entMissing(){const out=[],need=[['Discipline principale','discipline','grimpe'],['Années de pratique régulière','années de pratique','grimpe'],['Séances possibles par semaine','séances par semaine','dispo'],["Durée type d'une séance (min)",'durée d\'une séance','dispo'],['Objectif court terme (3 mois)','objectif à 3 mois','obj'],['Poids de corps (kg)','poids','sante']];
+  need.forEach(([k,l,st])=>{if(!String(pval(k)??'').trim())out.push([l,st]);});
+  if(!String(pval('Niveau max bloc (après travail)')||'').trim()&&!String(pval('Niveau max voie (après travail)')||'').trim())out.push(['niveau max en bloc ou en voie','grimpe']);
+  if(!plist(JPOSS).length)out.push(['jours possibles','dispo']);
+  return out;}
+function viewEntretien(){const st=ESTEPS;if(estep>=st.length)estep=st.length-1;
+  const nav='<div class="wiz" role="tablist" aria-label="Étapes de l\'entretien">'+st.map(([k,l],i)=>'<button type="button" class="wz'+(i===estep?' on':'')+(i<estep?' done':'')+'" data-ez="'+i+'" aria-current="'+(i===estep?'step':'false')+'"><b>'+(i+1)+'</b><span>'+esc(l)+'</span></button>').join('')+'</div>';
+  const card=(t,b,hint)=>'<section class="card"><h3>'+t+'</h3>'+(hint?'<p class="hint">'+hint+'</p>':'')+b+'</section>';
+  let h='<div class="enthead"><b>Entretien de départ</b><button type="button" class="lnk" id="entquit">Plus tard</button></div>';
+  const k=st[estep][0];
+  if(k==='grimpe')h+=card('Ta grimpe','<label class="l">Discipline principale</label>'+pchips('Discipline principale',['Bloc','Voie','Les deux'])+
+    '<label class="l">Pratique régulière depuis</label>'+pchips('Années de pratique régulière',['Moins d\'1 an','1 à 2 ans','3 à 5 ans','6 à 10 ans','Plus de 10 ans'])+
+    '<label class="l">Bloc max (après travail)</label>'+pchips('Niveau max bloc (après travail)',BGR)+
+    '<label class="l">Voie max (après travail)</label>'+pchips('Niveau max voie (après travail)',VGR)+
+    '<label class="l">Voie à vue</label>'+pchips('Niveau à vue en voie',VGR),'Ton meilleur niveau en extérieur. Laisse vide ce que tu ne pratiques pas.');
+  else if(k==='boards')h+=card('Niveau sur les boards',boardsHtml(),'Rien d\'obligatoire. Ajoute les boards que tu grimpes, avec ton meilleur niveau.');
+  else if(k==='force'){let b='';FT.forEach(([t,lab,u])=>{const best=PR.best?.[t];b+='<label class="l">'+esc(lab)+(best?' <span class="psub">record noté : '+esc(recTxt(t,u).split(' · ')[0])+'</span>':'')+'</label><input type="number" inputmode="decimal" step="0.5" data-ef="'+esc(t)+'" value="'+esc(entForce[t]??'')+'" placeholder="'+(u==='lest'?'Lest en kg (négatif si délesté)':u==='s'?'Secondes':'Répétitions')+'">';});
+    h+=card('Force',b,'Seulement ce que tu as déjà mesuré. Laisse vide le reste : le coach te proposera les tests qui manquent.')+
+    card('Ton expérience','<label class="l">Poutre (suspensions)</label>'+pchips(EXPP,['Jamais','Moins d\'1 an','1 à 3 ans','Plus de 3 ans'])+'<label class="l">Travail lesté</label>'+pchips(EXPL,['Jamais','Moins d\'1 an','1 à 3 ans','Plus de 3 ans']),'Ça décide des tests et des exercices que le coach peut te proposer sans risque.');}
+  else if(k==='dispo')h+=card('Tes disponibilités','<label class="l">Séances possibles par semaine</label>'+pchips('Séances possibles par semaine',['1','2','3','4','5','6','7'])+
+    '<label class="l">Durée d\'une séance (min)</label>'+pchips("Durée type d'une séance (min)",['45','60','90','120','150','180'])+
+    '<label class="l">Jours possibles</label>'+pmchips(JPOSS,['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']))+
+    card('Lieux et matériel',pmchips(MAT,MATL)+pin('Lieux et matériel disponibles','Précisions',{long:true,ph:'Ex. : Bloc District et Block Out, poutre Beastmaker 2000 à la maison'}));
+  else if(k==='obj')h+=card('Tes objectifs',pin('Objectif court terme (3 mois)','À 3 mois',{long:true,ph:'Ex. : enchaîner du 7A au Moonboard'})+pin('Objectif moyen terme (12 mois)','À 12 mois',{long:true})+pin('Objectif long terme (3 ans et plus)','À 3 ans et plus',{long:true})+pin('Échéance clé','Échéance clé',{ph:'Ex. : voyage à Fontainebleau en avril'}))+
+    card('Comment tu te vois',pin('Points forts perçus','Points forts',{long:true,ph:'Ex. : dévers, pinces, mental'})+pin('Points faibles perçus','Points faibles',{long:true,ph:'Ex. : dalle, réglettes, pieds'}));
+  else if(k==='sante'){const inj=String(PR.fields[INJ]||'').trim();
+    h+=card('Blessures et gênes',(inj?'<div class="inj">'+esc(inj)+'</div><label class="l" for="injin">Ajouter une blessure ou une gêne</label><textarea id="injin" rows="2">'+esc(injDraft)+'</textarea>':pin(INJ,'Blessures passées ou gênes actuelles',{long:true,rows:3,ph:'Ex. : poulie A2 annulaire gauche en 2024, plus rien depuis'})),'Même ancienne ou légère : le coach adapte les séances autour.')+
+    card('Contraintes et corps',pin('Contraintes (travail, voyages, sommeil)','Contraintes',{long:true,ph:'Ex. : déplacements une semaine par mois'})+pin('Taille (cm)','Taille (cm)',{num:true})+pin('Envergure (cm)','Envergure (cm)',{num:true})+pin('Poids de corps (kg)','Poids (kg)',{num:true}));}
+  return nav+h;}
+function entLast(){return estep>=ESTEPS.length-1;}
+function entGo(n){const d=n>estep?'inr':'inl';estep=n;say('');render();animate(d);window.scrollTo({top:0});}
+async function sendEntretien(){const fields={...PE,[ENT]:iso(new Date())},append=injDraft.trim()?{[INJ]:injDraft.trim()}:{};
+  await jobAdd({kind:'setprofil',day,created:parisNow(),payload:{fields,append,entretien:true}});injDraft='';
+  const p=Number(String(fields['Poids de corps (kg)']??pval('Poids de corps (kg)')).replace(',','.'))||null;
+  for(const [t,,u] of FT){const raw=String(entForce[t]??'').trim();if(!raw)continue;const v=Number(raw.replace(',','.'));if(!isFinite(v))continue;
+    await jobAdd({kind:'addtest',day,created:parisNow(),payload:{day:iso(new Date()),test:t,value:u==='lest'&&p?p+v:v,poids:u==='lest'?(p||''):'',note:'entretien de départ'}});}
+  entForce={};save('coach:entforce',entForce);entOn=false;estep=0;await showQueue();return flush(true);}
+function viewProfil(){if(entOn)return viewEntretien();const cat=(k,title,sub,body)=>'<section class="card"><details class="capd" data-capd="p-'+k+'"'+(capOpen['p-'+k]?' open':'')+'><summary><h3>'+title+(sub?'<span class="psub">'+esc(sub)+'</span>':'')+'</h3></summary>'+body+'</details></section>';
   let h=profErr?'<div class="note err">'+esc(profErr)+'</div>':'';
   if(!PR.at&&!profErr)h+='<p class="hint">'+(navigator.onLine?'Chargement du profil…':'Profil pas encore chargé : il faut du réseau une première fois.')+'</p>';
+  h=(entDone()?'':'<section class="card entcard"><h3>Entretien de départ</h3><p>Réponds à tout d\'un coup, en 6 étapes et environ 5 minutes. Le coach s\'en sert pour construire ton programme.</p><button type="button" id="entgo">Commencer</button></section>')+h;
   // boards
-  const bl=boards();let bb=bl.map((b,i)=>'<div class="brow"><select data-bn="'+i+'">'+BOARDS.map(x=>'<option'+(x===b.name?' selected':'')+'>'+x+'</option>').join('')+'</select><select data-bg="'+i+'"><option value="">Niveau</option>'+BGR.map(x=>'<option'+(x===b.grade?' selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" class="x" data-bx="'+i+'" aria-label="Retirer">×</button></div>'+(b.name==='Autre'?'<input type="text" data-bc="'+i+'" placeholder="Nom du board" value="'+esc(b.custom||'')+'" style="margin-top:6px">':'')).join('');
-  if(!bl.length)bb='<p class="hint">Aucun board pour l\'instant.</p>';
-  h+=cat('boards','Niveau sur les boards',bl.filter(b=>b.grade).map(b=>(b.name==='Autre'?b.custom||'Autre':b.name)+' '+b.grade).slice(0,2).join(', '),bb+'<button type="button" class="padd" id="addboard">+ Ajouter un board</button>');
+  h+=cat('boards','Niveau sur les boards',boards().filter(b=>b.grade).map(b=>(b.name==='Autre'?b.custom||'Autre':b.name)+' '+b.grade).slice(0,2).join(', '),boardsHtml());
   // force
   let fb='';FT.forEach(([t,lab,u])=>{fb+='<div class="prow"><b>'+lab+'</b><span><span class="val">'+esc(recTxt(t,u).split(' · ')[0])+'</span>'+(PR.best?.[t]?.date?'<br>'+esc(nice(PR.best[t].date)):'')+'</span></div>';
     if(recOpen===t)fb+='<div class="recf"><input type="number" inputmode="decimal" step="0.5" id="recin" placeholder="'+(u==='lest'?'Lest en kg (négatif si délesté)':u==='s'?'Secondes':'Répétitions')+'" value="'+esc(recVal[t]??'')+'"><button type="button" id="recsave" data-t="'+esc(t)+'">Enregistrer</button></div>'+(u==='lest'?'<p class="hint">Poids pris en compte : '+(poidsNow()?fmtN(poidsNow())+' kg (catégorie Corps).':'renseigne ton poids dans Corps.')+'</p>':'');
@@ -614,6 +666,7 @@ function viewProfil(){const cat=(k,title,sub,body)=>'<section class="card"><deta
     let sub='';if(k==='corps'){const t=Number(pval('Taille (cm)')),e=Number(pval('Envergure (cm)'));if(t&&e)sub='ape index '+(e-t>=0?'+':'')+(e-t)+' cm';}
     if(k==='ext')sub=[pval('Niveau max bloc (après travail)')].filter(Boolean).map(x=>String(x).split(/[ (]/)[0]).join('');
     h+=cat(k,title,sub,fs.map(([f,l])=>field(f,l)).join(''));});
+  if(entDone())h+='<p class="hint">Entretien de départ fait le '+esc(nice(String(PR.fields[ENT]).slice(0,10)))+'. <button type="button" class="lnk" id="entgo">Le refaire</button></p>';
   const n=Object.keys(PE).length;if(n)h+='<p class="hint">'+n+' changement'+(n>1?'s':'')+' pas encore enregistré'+(n>1?'s':'')+'.</p>';
   return h;}
 async function sendProfil(){const fields={...PE};const append=injDraft.trim()?{[INJ]:injDraft.trim()}:{};
@@ -627,7 +680,7 @@ function profilDone(job,res){PR={fields:res.fields||PR.fields,best:res.best||PR.
   save('coach:profedit',PE);save('coach:profil',PR);boardsList=null;}
 
 // ---------- navigation façon appli ----------
-function updGo(){if(tab!=='profil')return;const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}
+function updGo(){if(tab!=='profil'||entOn)return;const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}
 function animate(c){const el=$('v-'+tab);if(!el)return;el.classList.remove('in','inl','inr');void el.offsetWidth;el.classList.add(c);}
 function goDay(delta){const d=fromIso(day);d.setDate(d.getDate()+delta);day=iso(d);loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');render();prefillMatin();render();animate(delta>0?'inr':'inl');loadPlan(day);restoreDay();}
 document.addEventListener('animationend',e=>{if(e.target.parentElement?.tagName==='MAIN')e.target.classList.remove('in','inl','inr');});
@@ -642,6 +695,11 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.bx!=null){boards().splice(Number(b.dataset.bx),1);setBoards();render();return;}
   if(b.dataset.rec){recOpen=b.dataset.rec;capOpen['p-force']=true;render();setTimeout(()=>$('recin')?.focus(),50);return;}
   if(b.id==='recsave'){(async()=>{if(busy)return;busy=true;render();say('Envoi…');try{await sendRecord(b.dataset.t);}catch(err){say(errText(err),'err');}busy=false;render();})();return;}
+  if(b.id==='entgo'){entOn=true;estep=0;render();window.scrollTo({top:0});return;}
+  if(b.id==='entquit'){entOn=false;render();say('Tes réponses sont gardées sur ce téléphone. Reprends quand tu veux depuis Profil.');return;}
+  if(b.dataset.ez!=null){entGo(Number(b.dataset.ez));return;}
+  if(b.dataset.k&&b.dataset.k.startsWith('pf:')){const k=b.dataset.k.slice(3);setPE(k,String(pval(k))===b.dataset.v?'':b.dataset.v);render();return;}
+  if(b.dataset.m&&b.dataset.m.startsWith('pf:')){const k=b.dataset.m.slice(3);const a=plist(k);const j=a.indexOf(b.dataset.v);if(j>=0)a.splice(j,1);else a.push(b.dataset.v);setPE(k,a.join(', '));render();return;}
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
@@ -663,11 +721,12 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='pfold'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}
   if(b.id==='usesheet'){say('Chargement…');restoreDay(true);return;}
   if(b.id==='go'){submit();}
-  if(b.id==='back'){if(sstep>0)wizGo(sstep-1);return;}
+  if(b.id==='back'){if(tab==='profil'&&entOn){if(estep>0)entGo(estep-1);return;}if(sstep>0)wizGo(sstep-1);return;}
   if(b.dataset.wz!=null){wizGo(Number(b.dataset.wz));return;}
 });
 document.addEventListener('input',e=>{const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
   if(e.target.id==='injin'){injDraft=e.target.value;updGo();return;}
+  if(e.target.dataset?.ef!=null){entForce[e.target.dataset.ef]=e.target.value;save('coach:entforce',entForce);return;}
   if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
   if(e.target.dataset?.bc!=null){boards()[Number(e.target.dataset.bc)].custom=e.target.value;setBoards();updGo();return;}
   if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
@@ -701,8 +760,8 @@ async function demonte(row){const x=(cache.blocs||[]).find(y=>y.row===row);if(!x
 
 // ---------- submit ----------
 function wizGo(n){const d=n>sstep?'inr':'inl';sstep=n;say('');render();animate(d);window.scrollTo({top:0});}
-async function submit(){if(busy)return;if(tab==='seance'&&!wizLast()){wizGo(sstep+1);return;}if(tab==='seance'){const m=missingSeance();if(m.length){const ms=missingStep();if(ms>=0&&ms!==sstep)wizGo(ms);say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
-  try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else if(tab==='profil')await sendProfil();else await sendCapture();}
+async function submit(){if(busy)return;if(tab==='profil'&&entOn){if(!entLast()){entGo(estep+1);return;}const m=entMissing();if(m.length){const i=ESTEPS.findIndex(x=>x[0]===m[0][1]);if(i!==estep)entGo(i);say('Il manque : '+m.map(x=>x[0]).join(', ')+'.','err');return;}}if(tab==='seance'&&!wizLast()){wizGo(sstep+1);return;}if(tab==='seance'){const m=missingSeance();if(m.length){const ms=missingStep();if(ms>=0&&ms!==sstep)wizGo(ms);say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
+  try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else if(tab==='profil')await (entOn?sendEntretien():sendProfil());else await sendCapture();}
   catch(e){say(errText(e)+"\nRien n'est perdu : ton brouillon reste sur ce téléphone.",'err');}
   busy=false;render();}
 async function sendMatin(){const m=D.matin;
