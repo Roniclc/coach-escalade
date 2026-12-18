@@ -138,6 +138,9 @@ textarea{min-height:70px;resize:vertical}
 #setup h2{font-size:32px;margin-bottom:8px}
 #setup button{width:100%;height:52px;margin-top:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 19px "Barlow Condensed",sans-serif}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
+/* iOS 26 : appli d'écran d'accueil lancée trop courte (bande vide en bas). Correctif : racine en 100vh en mode appli */
+html,body{height:100%;height:100dvh}
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-touch-callout:none}
 *{touch-action:manipulation}
 button,summary,label,nav,.chip,h1,h2,h3{-webkit-user-select:none;user-select:none}
