@@ -38,6 +38,7 @@ header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset
 .day{display:flex;align-items:center;gap:6px}
 .day button{background:#ffffff1f;color:#fff;border:0;border-radius:10px;width:44px;height:44px;font-size:22px}
 .day span{font-weight:600;min-width:7.5em;text-align:center}
+.plan.offtab{display:none!important}
 .plan{max-width:720px;margin:12px auto 0;background:#ffffff14;border-radius:14px;padding:12px 14px}
 .plan .meta{color:var(--sky);font-weight:600;font-size:15px}
 button.meta{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;min-height:32px;cursor:pointer;font-family:inherit;text-align:left}
@@ -54,12 +55,38 @@ button.meta .chev::before{content:'−'}
 .msg{margin-top:10px;background:#ffffff1a;border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:15px;color:#fff;white-space:pre-line}
 .msg small{display:block;color:var(--sky);font-weight:600;margin-bottom:4px;white-space:normal}
 .plan summary{cursor:pointer;color:var(--sky);min-height:32px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:max(4px,calc(env(safe-area-inset-bottom) - 16px))}
 nav div{display:flex;max-width:720px;margin:0 auto}
-nav button{flex:1 1 0;height:56px;border:0;background:none;color:var(--mute);font:600 11px Barlow,sans-serif;padding:6px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;letter-spacing:.1px}
+nav button{flex:1 1 0;height:50px;border:0;background:none;color:var(--mute);font:600 11px Barlow,sans-serif;padding:5px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;letter-spacing:.1px}
 nav button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-selected=true]{color:var(--acc)}
 nav button[aria-selected=true] svg{stroke-width:2.2}
+nav #menu.on{color:var(--acc)}
+#drawer{position:fixed;inset:0;z-index:15}
+.dback{position:absolute;inset:0;background:#0008}
+#drawer aside{position:absolute;left:0;top:0;bottom:0;width:min(78vw,300px);background:var(--card);padding:calc(18px + env(safe-area-inset-top)) 10px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:4px 0 24px #0004}
+.dhead{display:flex;align-items:center;gap:10px;padding:0 10px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.dhead img{height:30px}.dhead b{font:700 28px "Barlow Condensed",sans-serif}
+#drawer aside button{display:flex;align-items:center;gap:14px;height:52px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 18px Barlow,sans-serif;padding:0 12px;text-align:left}
+#drawer aside button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#drawer aside button[aria-selected=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+#dset{margin-top:auto}
+@media(prefers-reduced-motion:no-preference){#drawer:not([hidden]) aside{animation:slidein .22s ease-out}#drawer:not([hidden]) .dback{animation:fadeback .22s}}
+@keyframes slidein{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fadeback{from{opacity:0}to{opacity:1}}
+.prow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:0}
+.prow b{font-weight:600}.prow span{color:var(--mute);font-size:14px;text-align:right}
+.prow .val{color:var(--ink);font-weight:700;font-size:17px}
+.psub{font-weight:500;color:var(--mute);font-size:15px;font-family:Barlow,sans-serif;margin-left:6px}
+.brow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 40px;gap:8px;align-items:center;margin-top:8px}
+.brow button.x{height:44px;border:0;background:none;color:var(--mute);font-size:24px}
+.recf{display:flex;gap:8px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
+.recf input{flex:1;min-width:110px}
+.recf button,.padd{height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--card);font:600 15px Barlow,sans-serif;padding:0 14px}
+.padd{background:none;color:var(--acc);border:1.5px dashed var(--acc);width:100%;margin-top:10px}
+.prec{background:none;border:0;color:var(--acc);font:600 14px Barlow,sans-serif;padding:4px 0}
+.inj{white-space:pre-line;font-size:15px;background:var(--bg);border-radius:10px;padding:10px 12px;margin:6px 0 4px}
 
 .feed{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .bub{max-width:88%;border-radius:14px;padding:9px 12px;white-space:pre-line;font-size:16px;line-height:1.45}
@@ -106,7 +133,7 @@ textarea{min-height:70px;resize:vertical}
 .add{width:100%;height:48px;margin-top:10px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:600 16px Barlow,sans-serif}
 .finger{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
 .finger span{font-size:15px}
-.send{position:fixed;left:0;right:0;bottom:calc(57px + env(safe-area-inset-bottom));z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px}
+.send{position:fixed;left:0;right:0;bottom:calc(51px + max(4px,calc(env(safe-area-inset-bottom) - 16px)));z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px}
 .send div{max-width:720px;margin:0 auto}
 .send button{width:100%;height:54px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 20px "Barlow Condensed",sans-serif}
 .send button:disabled{opacity:.5}
@@ -175,12 +202,18 @@ details[open]>:not(summary){animation:open .22s ease-out}
     <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details></div>
 </header>
 <nav><div role="tablist">
+  <button type="button" id="menu" aria-label="Plus" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Plus</span></button>
   <button role="tab" id="t-matin" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><span>Matin</span></button>
   <button role="tab" id="t-seance" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2.5 19.5l6.5-11 3.6 6 2.4-3.5 6.5 8.5z"/><path d="M7.3 11.4l1.7 1.3 1.6-1.4"/></svg><span>Séance</span></button>
   <button role="tab" id="t-semaine" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg><span>Semaine</span></button>
+</div></nav>
+<div id="drawer" hidden><div class="dback" id="dback"></div><aside role="tablist" aria-label="Plus">
+  <div class="dhead"><img src="logo.png" alt=""><b>Bloach</b></div>
   <button role="tab" id="t-blocs" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg><span>Blocs</span></button>
   <button role="tab" id="t-discussion" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/></svg><span>Discussion</span></button>
-</div></nav>
+  <button role="tab" id="t-profil" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.1-6 7.5-6s6.3 2 7.5 6"/></svg><span>Profil</span></button>
+  <button type="button" id="dset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="7"/></svg><span>Réglages</span></button>
+</aside></div>
 <div id="queue"></div>
 <div id="msg"></div>
 <main>
@@ -189,6 +222,7 @@ details[open]>:not(summary){animation:open .22s ease-out}
 <div id="v-semaine" hidden></div>
 <div id="v-blocs" hidden></div>
 <div id="v-discussion" hidden></div>
+<div id="v-profil" hidden></div>
 </main>
 <div id="setup" hidden><div>
   <h2>Réglage de l'appli</h2>
@@ -284,7 +318,7 @@ let flushing=false,lastErr='';
 async function enqueue(job){
   if(job.kind==='seance'){for(const j of await jobsAll())if(j.kind==='seance'&&j.day===job.day){job.payload.captures=(j.payload.captures||[]).concat(job.payload.captures||[]);await jobDel(j.id);}}
   job.created=parisNow();await jobAdd(job);await showQueue();return flush(true);}
-function applyResult(job,res){if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:'Ronan',text:job.payload.text,statut:'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
+function applyResult(job,res){if(job.kind==='setprofil'||job.kind==='addtest'){profilDone(job,res);return;}if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:'Ronan',text:job.payload.text,statut:'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
   if(job.kind==='matin')st.sent.matin=job.created;
   if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
     const nx=job.payload.nEx??(res.rows.length-1-nb);const lr=res.rows.slice(1+nb+nx);const listRows=[];(job.payload.listIdx||[]).forEach((bi,k)=>{listRows[bi]=lr[k];});
@@ -297,6 +331,8 @@ let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityS
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
   if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
+  if(job.kind==='setprofil')return 'Profil enregistré.';
+  if(job.kind==='addtest')return 'Nouveau record enregistré.';
   if(job.kind==='question')return 'Message envoyé.';
   if(job.kind==='matin')return 'Réponses du matin du '+nice(job.day)+' enregistrées.';
   if(job.kind==='capture')return 'Capture du '+nice(job.day)+' rangée dans ton Drive.'+(res.texts?.length?'\nTexte lu : '+res.texts.join(' / ').slice(0,300):'\nAucun texte lu : le coach ouvrira l\'image.');
@@ -492,15 +528,71 @@ async function loadRange(){const m=monday(day),e=addDays(m,6);if(planOf(m)!==und
   try{const r=await api({action:'plans',from:m,to:e});for(let i=0;i<7;i++){const d=addDays(m,i);cache.plans[d]=(r.plans||{})[d]||[];}save('coach:plans',cache);render();}catch(err){}}
 
 function render(){renderPlan();
-  ['matin','seance','semaine','blocs','discussion'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});
-  if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='discussion'?viewChat():viewMatin();
+  ['matin','seance','semaine','blocs','discussion','profil'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['blocs','discussion','profil'].includes(tab));
+  $('plan').classList.toggle('offtab',tab==='profil'||tab==='blocs');
+  if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
   if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='semaine'||tab==='blocs';
-  $('go').textContent=busy?'Envoi…':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
-  $('go').disabled=busy;const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';$('go').classList.toggle('off',need.length>0);}
+  $('go').textContent=busy?'Envoi…':tab==='profil'?'Enregistrer le profil':tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
+  $('go').disabled=busy;if(tab==='profil'){const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';if(tab!=='profil')$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
 
+// ---------- profil ----------
+const BL='Niveaux max sur les boards';
+const BOARDS=['Moonboard 2024','Moonboard 2019','Moonboard 2016','Kilter','Tension Board 2','Autre'];
+const BGR=['5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B','8B+','8C'];
+const FT=[['Tractions max au poids de corps','Tractions max','reps'],['Traction lestée, 1 répétition max','Traction lestée max','lest'],['Force max doigts, suspension 7 s sur 20 mm','Suspension 7 s sur 20 mm','lest'],['Blocage bras fléchis à 90°','Blocage à 90°','s'],['Relevés de jambes en suspension','Relevés de jambes','reps'],['Pompes max','Pompes max','reps']];
+const PCAT=[
+ ['ext','Niveau en extérieur',[['Niveau max bloc (après travail)','Bloc max'],['Niveau max voie (après travail)','Voie max'],['Niveau à vue en voie','Voie à vue']]],
+ ['obj','Pratique et objectifs',[['Discipline principale','Discipline'],['Années de pratique régulière','Pratique depuis'],['Séances possibles par semaine','Séances par semaine'],["Durée type d'une séance (min)",'Durée d\'une séance (min)'],['Objectif court terme (3 mois)','Objectif à 3 mois'],['Objectif moyen terme (12 mois)','Objectif à 12 mois'],['Objectif long terme (3 ans et plus)','Objectif à 3 ans'],['Échéance clé','Échéance clé'],['Contraintes (travail, voyages, sommeil)','Contraintes']]],
+ ['corps','Corps',[['Taille (cm)','Taille (cm)'],['Envergure (cm)','Envergure (cm)'],['Poids de corps (kg)','Poids (kg)']]]];
+const INJ='Blessures passées ou gênes actuelles';
+let PR=load('coach:profil')||{fields:{},best:{},at:''},PE=load('coach:profedit')||{},injDraft='',recOpen='',recVal={},profErr='';
+const pval=k=>k in PE?PE[k]:(PR.fields[k]??'');
+const setPE=(k,v)=>{if(String(v)===String(PR.fields[k]??''))delete PE[k];else PE[k]=v;save('coach:profedit',PE);};
+const parseBoards=t=>String(t||'').split(/\s*;\s*/).filter(Boolean).map(x=>{const m=x.match(/^(.*?)\s*:\s*(.*)$/);const n=m?m[1].trim():x.trim(),g=m?m[2].trim():'';return BOARDS.includes(n)&&n!=='Autre'?{name:n,grade:g}:{name:'Autre',custom:n,grade:g};});
+const boardsTxt=l=>l.filter(b=>(b.name!=='Autre'||String(b.custom||'').trim())||b.grade).map(b=>(b.name==='Autre'?(String(b.custom||'').trim()||'Autre'):b.name)+' : '+(b.grade||'?')).join(' ; ');
+let boardsList=null;const boards=()=>boardsList||(boardsList=parseBoards(pval(BL)));
+const setBoards=()=>setPE(BL,boardsTxt(boardsList));
+const poidsNow=()=>{const n=Number(String(pval('Poids de corps (kg)')).replace(',','.'));return n>0?n:null;};
+const fmtN=n=>String(Math.round(n*10)/10).replace('.',',');
+function recTxt(t,u){const b=PR.best?.[t];if(!b)return 'pas encore de résultat';
+  if(u==='lest'){const p=b.poids||poidsNow();const l=p?b.value-p:null;return (l!=null?(l>=0?'+':'')+fmtN(l)+' kg':fmtN(b.value)+' kg au total')+(b.date?' · '+nice(b.date):'');}
+  return fmtN(b.value)+' '+(u==='s'?'s':'')+(u==='reps'?'':'')+(b.date?' · '+nice(b.date):'');}
+async function loadProfil(){if(!navigator.onLine)return;try{const r=await api({action:'profil'});PR={fields:r.fields||{},best:r.best||{},at:parisNow()};save('coach:profil',PR);profErr='';boardsList=null;if(tab==='profil')render();}
+  catch(e){if(!(e instanceof NetErr)){profErr=/inconnue/i.test(errText(e))?'Le Profil a besoin du nouveau script Google : recolle Code.gs puis redéploie en « Nouvelle version ».':errText(e);if(tab==='profil')render();}}}
+function viewProfil(){const cat=(k,title,sub,body)=>'<section class="card"><details class="capd" data-capd="p-'+k+'"'+(capOpen['p-'+k]?' open':'')+'><summary><h3>'+title+(sub?'<span class="psub">'+esc(sub)+'</span>':'')+'</h3></summary>'+body+'</details></section>';
+  let h=profErr?'<div class="note err">'+esc(profErr)+'</div>':'';
+  if(!PR.at&&!profErr)h+='<p class="hint">'+(navigator.onLine?'Chargement du profil…':'Profil pas encore chargé : il faut du réseau une première fois.')+'</p>';
+  // boards
+  const bl=boards();let bb=bl.map((b,i)=>'<div class="brow"><select data-bn="'+i+'">'+BOARDS.map(x=>'<option'+(x===b.name?' selected':'')+'>'+x+'</option>').join('')+'</select><select data-bg="'+i+'"><option value="">Niveau</option>'+BGR.map(x=>'<option'+(x===b.grade?' selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" class="x" data-bx="'+i+'" aria-label="Retirer">×</button></div>'+(b.name==='Autre'?'<input type="text" data-bc="'+i+'" placeholder="Nom du board" value="'+esc(b.custom||'')+'" style="margin-top:6px">':'')).join('');
+  if(!bl.length)bb='<p class="hint">Aucun board pour l\'instant.</p>';
+  h+=cat('boards','Niveau sur les boards',bl.filter(b=>b.grade).map(b=>(b.name==='Autre'?b.custom||'Autre':b.name)+' '+b.grade).slice(0,2).join(', '),bb+'<button type="button" class="padd" id="addboard">+ Ajouter un board</button>');
+  // force
+  let fb='';FT.forEach(([t,lab,u])=>{fb+='<div class="prow"><b>'+lab+'</b><span><span class="val">'+esc(recTxt(t,u).split(' · ')[0])+'</span>'+(PR.best?.[t]?.date?'<br>'+esc(nice(PR.best[t].date)):'')+'</span></div>';
+    if(recOpen===t)fb+='<div class="recf"><input type="number" inputmode="decimal" step="0.5" id="recin" placeholder="'+(u==='lest'?'Lest en kg (négatif si délesté)':u==='s'?'Secondes':'Répétitions')+'" value="'+esc(recVal[t]??'')+'"><button type="button" id="recsave" data-t="'+esc(t)+'">Enregistrer</button></div>'+(u==='lest'?'<p class="hint">Poids pris en compte : '+(poidsNow()?fmtN(poidsNow())+' kg (catégorie Corps).':'renseigne ton poids dans Corps.')+'</p>':'');
+    else fb+='<button type="button" class="prec" data-rec="'+esc(t)+'">Nouveau record</button>';});
+  h+=cat('force','Force','',fb+'<p class="hint">Ton meilleur résultat de tous les tests. Un nouveau record s\'ajoute à l\'onglet Assessment du Sheet.</p>');
+  // text cats
+  const field=(k,lab)=>{const long=/Objectif|Discipline|Contraintes|Échéance|Années/.test(k);const v=pval(k);return '<label class="l">'+esc(lab)+'</label>'+(long?'<textarea rows="2" data-pf="'+esc(k)+'">'+esc(v)+'</textarea>':'<input type="text" '+(/\(cm\)|\(kg\)|par semaine|\(min\)/.test(k)?'inputmode="decimal" ':'')+'data-pf="'+esc(k)+'" value="'+esc(v)+'">');};
+  PCAT.forEach(([k,title,fs])=>{if(k==='corps')h+=cat('inj','Blessures et gênes','',(pval(INJ)?'<div class="inj">'+esc(pval(INJ))+'</div>':'<p class="hint">Rien de noté.</p>')+'<label class="l" for="injin">Ajouter une blessure ou une gêne</label><textarea id="injin" rows="2" placeholder="Ex. : gêne au majeur droit en arqué, 3/10">'+esc(injDraft)+'</textarea><p class="hint">Elle s\'ajoute datée à ton profil. Le coach la lit avant de te proposer une séance.</p>');
+    let sub='';if(k==='corps'){const t=Number(pval('Taille (cm)')),e=Number(pval('Envergure (cm)'));if(t&&e)sub='ape index '+(e-t>=0?'+':'')+(e-t)+' cm';}
+    if(k==='ext')sub=[pval('Niveau max bloc (après travail)')].filter(Boolean).map(x=>String(x).split(/[ (]/)[0]).join('');
+    h+=cat(k,title,sub,fs.map(([f,l])=>field(f,l)).join(''));});
+  const n=Object.keys(PE).length;if(n)h+='<p class="hint">'+n+' changement'+(n>1?'s':'')+' pas encore enregistré'+(n>1?'s':'')+'.</p>';
+  return h;}
+async function sendProfil(){const fields={...PE};const append=injDraft.trim()?{[INJ]:injDraft.trim()}:{};
+  if(!Object.keys(fields).length&&!Object.keys(append).length)throw{message:'rien à enregistrer pour l\'instant'};
+  await jobAdd({kind:'setprofil',day,created:parisNow(),payload:{fields,append}});injDraft='';await showQueue();return flush(true);}
+async function sendRecord(t){const u=FT.find(x=>x[0]===t)[2];const v=Number(String(recVal[t]??'').replace(',','.'));if(String(recVal[t]??'').trim()===''||!isFinite(v))throw{message:'indique d\'abord le résultat'};
+  let value=v,poids='';if(u==='lest'){const p=poidsNow();if(!p)throw{message:'renseigne d\'abord ton poids dans Corps'};value=p+v;poids=p;}
+  recOpen='';await jobAdd({kind:'addtest',day,created:parisNow(),payload:{day:iso(new Date()),test:t,value,poids}});await showQueue();return flush(true);}
+function profilDone(job,res){PR={fields:res.fields||PR.fields,best:res.best||PR.best,at:parisNow()};
+  if(job.kind==='setprofil')Object.keys(job.payload.fields||{}).forEach(k=>{if(String(PE[k])===String(job.payload.fields[k]))delete PE[k];});
+  save('coach:profedit',PE);save('coach:profil',PR);boardsList=null;}
+
 // ---------- navigation façon appli ----------
+function updGo(){if(tab!=='profil')return;const off=!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}
 function animate(c){const el=$('v-'+tab);if(!el)return;el.classList.remove('in','inl','inr');void el.offsetWidth;el.classList.add(c);}
 function goDay(delta){const d=fromIso(day);d.setDate(d.getDate()+delta);day=iso(d);loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');render();prefillMatin();render();animate(delta>0?'inr':'inl');loadPlan(day);restoreDay();}
 document.addEventListener('animationend',e=>{if(e.target.parentElement?.tagName==='MAIN')e.target.classList.remove('in','inl','inr');});
@@ -509,7 +601,13 @@ document.addEventListener('animationend',e=>{if(e.target.parentElement?.tagName=
  m.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<45&&Date.now()-st<700&&!busy)goDay(dx<0?1:-1);},{passive:true});}
 
 // ---------- events ----------
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidden=true;return;}const b=e.target.closest('button');if(!b)return;
+  if(b.id==='menu'){$('drawer').hidden=!$('drawer').hidden;return;}
+  if(b.id==='dset'){$('drawer').hidden=true;showSetup();return;}
+  if(b.id==='addboard'){boards().push({name:'Moonboard 2024',grade:''});setBoards();capOpen['p-boards']=true;render();return;}
+  if(b.dataset.bx!=null){boards().splice(Number(b.dataset.bx),1);setBoards();render();return;}
+  if(b.dataset.rec){recOpen=b.dataset.rec;capOpen['p-force']=true;render();setTimeout(()=>$('recin')?.focus(),50);return;}
+  if(b.id==='recsave'){(async()=>{if(busy)return;busy=true;render();say('Envoi…');try{await sendRecord(b.dataset.t);}catch(err){say(errText(err),'err');}busy=false;render();})();return;}
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
@@ -524,7 +622,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
   if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
-  if(b.getAttribute('role')==='tab'){const nt=b.id.slice(2);if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
+  if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
@@ -532,9 +630,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='usesheet'){say('Chargement…');restoreDay(true);return;}
   if(b.id==='go'){submit();}
 });
-document.addEventListener('input',e=>{if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='hist'||k==='chat')save('coach:discopen',{hist:!!capOpen.hist,chat:!!capOpen.chat});}},true);
-document.addEventListener('change',async e=>{if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
+document.addEventListener('input',e=>{const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
+  if(e.target.id==='injin'){injDraft=e.target.value;updGo();return;}
+  if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
+  if(e.target.dataset?.bc!=null){boards()[Number(e.target.dataset.bc)].custom=e.target.value;setBoards();updGo();return;}
+  if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='hist'||k==='chat'||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x==='hist'||x==='chat'||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
+document.addEventListener('change',async e=>{if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
     if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
     persist();render();return;}
@@ -563,7 +665,7 @@ async function demonte(row){const x=(cache.blocs||[]).find(y=>y.row===row);if(!x
 
 // ---------- submit ----------
 async function submit(){if(busy)return;if(tab==='seance'){const m=missingSeance();if(m.length){say('Il manque : '+m.join(', ')+'.','err');return;}}busy=true;render();say('Envoi…');
-  try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else await sendCapture();}
+  try{if(tab==='matin')await sendMatin();else if(tab==='seance')await sendSeance();else if(tab==='discussion')await sendQuestion();else if(tab==='profil')await sendProfil();else await sendCapture();}
   catch(e){say(errText(e)+"\nRien n'est perdu : ton brouillon reste sur ce téléphone.",'err');}
   busy=false;render();}
 async function sendMatin(){const m=D.matin;
