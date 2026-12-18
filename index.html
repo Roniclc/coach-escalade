@@ -138,6 +138,9 @@ textarea{min-height:70px;resize:vertical}
 .tri .chip.no[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
 .bloc{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
 .bloc .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bloc .bft{all:unset;cursor:pointer;flex:1;display:flex;align-items:baseline;gap:6px;min-width:0;padding:4px 0}
+.bloc .bft .pm{font-weight:700;color:var(--acc);width:1em;flex:none}
+.bloc.bf .bbody{display:none}
 .x{background:none;border:0;color:var(--mute);font-size:15px;min-height:44px;text-decoration:underline}
 .add{width:100%;height:48px;margin-top:10px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:600 16px Barlow,sans-serif}
 .finger{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
@@ -529,7 +532,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
   h+='\x01blocs\x02<section class="card"><h3>Blocs et problèmes</h3><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc"><div class="hd"><b>'+esc(b.nom||'Bloc '+(i+1))+'</b><button type="button" class="x" data-del="'+i+'">Retirer</button></div>'+
+  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
     chips(P+'pl',PLANCHES,b.pl)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
     (b.src==='Déjà essayé'?'<select class="refsel" data-i="'+i+'" style="margin-top:8px"><option value="">Choisis le bloc…</option>'+lst.concat(b.ref&&!lst.some(x=>x.row===b.ref)?[{row:b.ref,nom:b.nom,cot:b.cot}]:[]).map(x=>'<option value="'+x.row+'"'+(x.row===b.ref?' selected':'')+'>'+esc(x.nom+(x.cot?' · '+x.cot:''))+'</option>').join('')+'</select>'+(b.ref?'<p class="hint">Essayé '+esc(b.refSeances||1)+' séance'+((b.refSeances||1)>1?'s':'')+' avant, depuis le '+esc(nice(b.refDate))+'.</p>':''):
@@ -547,7 +550,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
       '<div style="margin-top:10px">'+chips(P+'dec',['Décomposer'],b.dec)+'</div>'+
       (b.dec?'<label class="l">Mouvements qui manquent <span class="hint">(0 = tous faits séparément)</span></label>'+numIn(P+'manque',b.manque,1,'0'):'')+
       '<p class="hint">'+(b.ref?'Il reste dans tes blocs en cours.':'Il sera ajouté à tes blocs en cours.')+'</p>':'')+
-    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'</div>'}).join('')+
+    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'</div></div>'}).join('')+
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
 '</section>';
   const ad=autoDuree();
@@ -743,7 +746,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const cur=Number(getP(k))||0;setP(k,Math.max(0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
-  if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
+  if(b.dataset.bf){const x=D.seance.blocs[Number(b.dataset.bf)];if(x){x.fold=!x.fold;persist();render();}return;}
+  if(b.id==='addb'){D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
@@ -755,7 +759,7 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='back'){if(tab==='profil'&&entOn){if(estep>0)entGo(estep-1);return;}if(sstep>0)wizGo(sstep-1);return;}
   if(b.dataset.wz!=null){wizGo(Number(b.dataset.wz));return;}
 });
-document.addEventListener('input',e=>{const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
+document.addEventListener('input',e=>{const bm=/^seance\.blocs\.(\d+)\.(nom|cotAutre)$/.exec(e.target.dataset?.f||'');if(bm)setTimeout(()=>{const i=Number(bm[1]),b=D.seance.blocs[i],t=document.querySelector('.bft[data-bf="'+i+'"]');if(b&&t)t.innerHTML='<span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i);},0);const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
   if(e.target.id==='injin'){injDraft=e.target.value;updGo();return;}
   if(e.target.dataset?.ef!=null){entForce[e.target.dataset.ef]=e.target.value;save('coach:entforce',entForce);return;}
   if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
@@ -777,6 +781,8 @@ async function shrink(file){const url=URL.createObjectURL(file);const img=await 
 // ---------- build rows ----------
 const geneTxt=(o,autre)=>{const parts=FINGERS.map(([k,l])=>o[k]!=null&&o[k]!==''?l.toLowerCase()+' '+o[k]+'/10':null).filter(Boolean);return (parts.length?parts.join(', '):'non donnée')+(autre?' ; autre : '+autre:'');};
 const maxGene=o=>{const v=FINGERS.map(([k])=>o[k]).filter(x=>x!=null&&x!=='');return v.length?Math.max(...v.map(Number)):'';};
+function blocSum(b){return [cotOf(b),b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné':''].filter(Boolean).join(' · ');}
+function blocHd(b,i){const sum=blocSum(b);return '<b>'+esc((b.nom||'').trim()||'Bloc '+(i+1))+'</b><span class="hint">'+(sum?' '+esc(sum):'')+'</span>';}
 function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ref?', déjà essayé avant':'');}
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
