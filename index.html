@@ -28,6 +28,15 @@ header{background:var(--band);color:#fff;padding:calc(14px + env(safe-area-inset
 .day span{font-weight:600;min-width:7.5em;text-align:center}
 .plan{max-width:720px;margin:12px auto 0;background:#ffffff14;border-radius:14px;padding:12px 14px}
 .plan .meta{color:var(--sky);font-weight:600;font-size:15px}
+button.meta{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;min-height:32px;cursor:pointer;font-family:inherit;text-align:left}
+button.meta .chev{font-size:24px;line-height:1;font-weight:600;width:24px;text-align:center}
+button.meta .chev::before{content:'−'}
+.plan.fold button.meta .chev::before{content:'+'}
+#ptitle{cursor:pointer}
+.plan.fold h2{font-size:18px;margin:0}
+.plan.fold #pobj,.plan.fold #coach,.plan.fold #pdet{display:none}
+#pmsgs{display:none;color:#fff;font-weight:500}
+.plan.fold #pmsgs{display:inline}
 .plan h2{font-size:24px;margin:4px 0}
 .plan details{margin-top:6px;font-size:14px;color:#dfe7f3}
 .msg{margin-top:10px;background:#ffffff1a;border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:15px;color:#fff;white-space:pre-line}
@@ -123,7 +132,7 @@ textarea{min-height:70px;resize:vertical}
   <div class="top"><h1 id="ttl">Bloach</h1>
     <div class="day"><button id="prev" aria-label="Jour précédent">‹</button><label class="dlab" title="Choisir une date"><span id="dayl">…</span><input type="date" id="dpick" aria-label="Choisir une date"></label><button id="next" aria-label="Jour suivant">›</button></div>
   </div>
-  <div class="plan" id="plan"><div class="meta">Séance prévue</div><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
+  <div class="plan" id="plan"><button type="button" class="meta" id="pfold" aria-expanded="true" aria-controls="plan"><span>Séance prévue<span id="pmsgs"></span></span><span class="chev" aria-hidden="true"></span></button><h2 id="ptitle">Chargement du planning…</h2><div id="pobj" class="hint" style="color:#dfe7f3"></div>
     <div id="coach"></div>
     <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details></div>
 </header>
@@ -302,9 +311,12 @@ function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?
   const fresh=day===today?all.filter(m=>m.day!==day&&m.at&&m.at.slice(0,10)>=addDays(today,-1)):[];
   const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'</div>';
   const list=mine.concat(fresh).sort((a,b)=>a.at<b.at?1:-1);
+  $('pmsgs').textContent=list.length?' · '+list.length+' message'+(list.length>1?'s':'')+' du coach':'';
   $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?'Afficher seulement le dernier':'Afficher les '+(list.length-1)+' autres messages')+'</button>':'');}
 let allMsgs=false;
-function renderPlan(){renderCoach();
+let planFold=!!load('coach:planfold');
+function applyFold(){$('plan').classList.toggle('fold',planFold);$('pfold').setAttribute('aria-expanded',String(!planFold));}
+function renderPlan(){renderCoach();applyFold();
   const p=curPlan();$('dayl').textContent=nice(day)+(day===iso(new Date())?' · auj.':'');$('dpick').value=day;$('dpick').max=iso(new Date(Date.now()+30*864e5));
   if(planOf(day)===undefined){$('ptitle').textContent=navigator.onLine?'Chargement du planning…':'Planning pas encore gardé pour ce jour';$('pobj').textContent='';$('pdet').hidden=true;return;}
   if(!p){$('ptitle').textContent='Rien de prévu ce jour';$('pobj').textContent='Tu peux quand même noter une séance.';$('pdet').hidden=true;return;}
@@ -464,6 +476,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
+  if(b.id==='pfold'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}
   if(b.id==='usesheet'){say('Chargement…');restoreDay(true);return;}
   if(b.id==='go'){submit();}
 });
@@ -551,7 +564,7 @@ $('cfgsave').addEventListener('click',async()=>{const url=$('cfgurl').value.trim
   save('coach:cfg',{url,secret,salles:$('cfgsal').value.trim()});$('cfgmsg').textContent='Chargement…';
   try{await api({action:'plans',from:iso(new Date()),to:iso(new Date())});$('setup').hidden=true;say('Appli réglée, le script Google répond.','ok');refreshPlans();restoreDay();}
   catch(e){if(e instanceof NetErr){$('setup').hidden=true;say('Réglage gardé. Pas de réseau pour tester : ce sera vérifié au prochain envoi.','info');}else $('cfgmsg').textContent='Le script répond mal : '+errText(e);}});
-document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
+document.addEventListener('click',e=>{if(e.target.id==='ttl'){showSetup();return;}if(e.target.id==='ptitle'){planFold=!planFold;save('coach:planfold',planFold);applyFold();return;}if(e.target.id==='retry'){lastErr='';flush(true);}});
 loadDay();prefillMatin();render();showQueue();
 if(!cfg().url)showSetup();else{refreshPlans();flush(false).then(restoreDay);}
 addEventListener('online',()=>{flush(false);refreshPlans();});
