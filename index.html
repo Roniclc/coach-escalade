@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Bloach</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,6 +11,17 @@
 <meta name="theme-color" content="#14213d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=13">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=13">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -42,10 +53,12 @@ button.meta .chev::before{content:'−'}
 .msg{margin-top:10px;background:#ffffff1a;border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:15px;color:#fff;white-space:pre-line}
 .msg small{display:block;color:var(--sky);font-weight:600;margin-bottom:4px;white-space:normal}
 .plan summary{cursor:pointer;color:var(--sky);min-height:32px}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav div{display:flex;max-width:720px;margin:0 auto}
-nav button{flex:1 1 auto;height:52px;border:0;background:none;color:var(--mute);font:600 13.5px Barlow,sans-serif;padding:0;letter-spacing:-.1px;border-bottom:3px solid transparent}
-nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+nav button{flex:1 1 0;height:56px;border:0;background:none;color:var(--mute);font:600 11px Barlow,sans-serif;padding:6px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;letter-spacing:.1px}
+nav button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-selected=true]{color:var(--acc)}
+nav button[aria-selected=true] svg{stroke-width:2.2}
 
 .feed{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .bub{max-width:88%;border-radius:14px;padding:9px 12px;white-space:pre-line;font-size:16px;line-height:1.45}
@@ -53,7 +66,7 @@ nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 .bub.me{align-self:flex-end;background:var(--band);color:#fff;border-bottom-right-radius:4px}
 .bub.co{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-bottom-left-radius:4px}
 .bub.wait{opacity:.6}
-main{max-width:720px;margin:0 auto;padding:14px 12px 120px}
+main{max-width:720px;margin:0 auto;padding:14px 12px calc(200px + env(safe-area-inset-bottom))}
 section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 section.card h3{font-size:21px;margin-bottom:8px}
 label.l{display:block;font-weight:600;margin:12px 0 6px}
@@ -90,7 +103,7 @@ textarea{min-height:70px;resize:vertical}
 .add{width:100%;height:48px;margin-top:10px;border-radius:12px;border:1.5px dashed var(--mute);background:none;color:var(--ink);font:600 16px Barlow,sans-serif}
 .finger{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
 .finger span{font-size:15px}
-.send{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.send{position:fixed;left:0;right:0;bottom:calc(57px + env(safe-area-inset-bottom));z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px}
 .send div{max-width:720px;margin:0 auto}
 .send button{width:100%;height:54px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 20px "Barlow Condensed",sans-serif}
 .send button:disabled{opacity:.5}
@@ -124,7 +137,26 @@ textarea{min-height:70px;resize:vertical}
 #setup div{max-width:520px;margin:0 auto}
 #setup h2{font-size:32px;margin-bottom:8px}
 #setup button{width:100%;height:52px;margin-top:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 19px "Barlow Condensed",sans-serif}
-@media(prefers-reduced-motion:no-preference){.chip{transition:background .12s}}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-touch-callout:none}
+*{touch-action:manipulation}
+button,summary,label,nav,.chip,h1,h2,h3{-webkit-user-select:none;user-select:none}
+input,textarea,.bub,.msg,.step{-webkit-user-select:text;user-select:text}
+button:active,summary:active{opacity:.6}
+nav button:active{opacity:1;transform:scale(.92)}
+@media(prefers-reduced-motion:no-preference){
+.chip{transition:background .12s}
+button,nav button{transition:transform .12s,opacity .12s}
+main>div.in{animation:fadein .22s ease-out}
+main>div.inl{animation:fromleft .25s ease-out}
+main>div.inr{animation:fromright .25s ease-out}
+details[open]>:not(summary){animation:open .22s ease-out}
+.plan #pobj,.plan #coach,.plan #pdet{animation:open .22s ease-out}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fromleft{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+@keyframes fromright{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+}
 </style>
 </head>
 <body>
@@ -137,11 +169,11 @@ textarea{min-height:70px;resize:vertical}
     <details id="pdet" hidden><summary>Voir le contenu prévu</summary><div id="pcont"></div></details></div>
 </header>
 <nav><div role="tablist">
-  <button role="tab" id="t-matin" aria-selected="true">Matin</button>
-  <button role="tab" id="t-seance" aria-selected="false">Séance</button>
-  <button role="tab" id="t-semaine" aria-selected="false">Semaine</button>
-  <button role="tab" id="t-blocs" aria-selected="false">Blocs</button>
-  <button role="tab" id="t-discussion" aria-selected="false">Discussion</button>
+  <button role="tab" id="t-matin" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><span>Matin</span></button>
+  <button role="tab" id="t-seance" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M2.5 19.5l6.5-11 3.6 6 2.4-3.5 6.5 8.5z"/><path d="M7.3 11.4l1.7 1.3 1.6-1.4"/></svg><span>Séance</span></button>
+  <button role="tab" id="t-semaine" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg><span>Semaine</span></button>
+  <button role="tab" id="t-blocs" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg><span>Blocs</span></button>
+  <button role="tab" id="t-discussion" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/></svg><span>Discussion</span></button>
 </div></nav>
 <div id="queue"></div>
 <div id="msg"></div>
@@ -456,6 +488,14 @@ function render(){renderPlan();
   $('go').disabled=busy;const need=tab==='seance'?missingSeance():[];$('need').hidden=!need.length;$('need').textContent=need.length?'Il manque : '+need.join(', '):'';$('go').classList.toggle('off',need.length>0);}
 const say=(t,c='info')=>{$('msg').innerHTML=t?'<div class="note '+c+'">'+esc(t)+'</div>':'';if(t)$('msg').scrollIntoView({block:'nearest'});};
 
+// ---------- navigation façon appli ----------
+function animate(c){const el=$('v-'+tab);if(!el)return;el.classList.remove('in','inl','inr');void el.offsetWidth;el.classList.add(c);}
+function goDay(delta){const d=fromIso(day);d.setDate(d.getDate()+delta);day=iso(d);loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');render();prefillMatin();render();animate(delta>0?'inr':'inl');loadPlan(day);restoreDay();}
+document.addEventListener('animationend',e=>{if(e.target.parentElement?.tagName==='MAIN')e.target.classList.remove('in','inl','inr');});
+{let sx=0,sy=0,st=0,ok=false;const m=document.querySelector('main');
+ m.addEventListener('touchstart',e=>{const t=e.touches[0];ok=e.touches.length===1&&(tab==='matin'||tab==='seance')&&!e.target.closest('.chips.scroll,input,textarea,select,.noswipe');sx=t.clientX;sy=t.clientY;st=Date.now();},{passive:true});
+ m.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<45&&Date.now()-st<700&&!busy)goDay(dx<0?1:-1);},{passive:true});}
+
 // ---------- events ----------
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
@@ -471,8 +511,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
   if(b.id==='addb'){D.seance.blocs.push({pl:'Moonboard 2024 à 40°',ess:1});persist();render();return;}
-  if(b.id==='prev'||b.id==='next'){const d=fromIso(day);d.setDate(d.getDate()+(b.id==='next'?1:-1));day=iso(d);loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');render();prefillMatin();render();loadPlan(day);restoreDay();return;}
-  if(b.getAttribute('role')==='tab'){tab=b.id.slice(2);say('');render();if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
+  if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
+  if(b.getAttribute('role')==='tab'){const nt=b.id.slice(2);if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
