@@ -161,6 +161,10 @@ textarea{min-height:70px;resize:vertical}
 .chrono{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.chrono button{height:44px;border-radius:12px;border:1.5px solid var(--acc);background:none;color:var(--ink);font:600 16px Barlow,sans-serif;padding:0 14px}
 .encours{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.encours:first-of-type{border-top:0}
 .card details.capd{font-size:inherit;color:inherit;margin:0}
+details:not(.capd)>summary{list-style:none}
+details:not(.capd)>summary::-webkit-details-marker{display:none}
+details:not(.capd)>summary::before{content:'+';display:inline-block;width:1.1em;font-weight:700}
+details:not(.capd)[open]>summary::before{content:'−'}
 .capd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:32px}
 .capd>summary::-webkit-details-marker{display:none}
 .capd>summary h3{margin:0}
@@ -251,7 +255,7 @@ details[open]>:not(summary){animation:open .22s ease-out}
 <script>
 {
 const FINGERS=[['AG','Annulaire gauche'],['PG','Petit doigt gauche'],['PD','Petit doigt droit']];
-const TYPES=['Bloc','Technique','Poutre','Renforcement','Voie','Endurance','Extérieur','Mobilité','Repos actif','Test'];
+const TYPES=['Bloc','Voie','Extérieur','Technique','Poutre','Renforcement','Endurance','Mobilité','Repos actif','Test'];
 const LIEUX_=()=>{const l=(cfg().salles||'').split(',').map(x=>x.trim()).filter(Boolean);return (l.length?l:['Ma salle']).concat(['Autre']);};
 const PLANCHES=['Moonboard 2024 à 40°','Kilter','Spray wall','Salle','Extérieur'];
 const BOARD=['6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A'];
@@ -440,7 +444,7 @@ function viewBlocs(){const done=D.sent.done||[];const all=(cache.blocs||[]).filt
   const lieux=[...new Set(all.map(x=>x.lieu||'Sans lieu'))];
   return lieux.map(l=>'<section class="card"><h3>'+esc(l)+'</h3>'+all.filter(x=>(x.lieu||'Sans lieu')===l).map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+(x.last?' · dernier essai '+esc(/^\d{4}-\d\d-\d\d$/.test(x.last)?nice(x.last):x.last):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'</section>').join('')+
   '<p class="hint">Pour noter un nouvel essai, va dans Séance, ajoute un bloc et choisis « Déjà essayé ». Un bloc enchaîné sort de la liste tout seul.</p>';}
-const WSTEPS=[['seance','Séance'],['prevu','Prévu'],['blocs','Blocs'],['renfo','Renfo'],['bilan','Bilan'],['fin','Gêne et envoi']];
+const WSTEPS=[['prevu','Prévu'],['seance','Séance'],['blocs','Blocs'],['renfo','Autre'],['bilan','Bilan'],['fin','Gêne']];
 let sstep=0;
 function wizSteps(){return WSTEPS.filter(([k])=>k!=='prevu'||(curPlan()?.cont));}
 function wizard(h){const parts={};h.split('\x01').forEach(x=>{if(!x)return;const k=x.indexOf('\x02');parts[x.slice(0,k)]=x.slice(k+1);});
@@ -456,7 +460,7 @@ function missingSeance(){const s=D.seance,out=[];
   s.blocs.forEach((b,i)=>{const n='bloc '+(i+1);if(!b.cot)out.push('cotation du '+n);if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
   return out;}
 function missingStep(){const s=D.seance,k=new Set();
-  if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');if(!echaufVal())k.add(echaufIdx()<0?'bilan':'prevu');
+  if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');if(!echaufVal())k.add('bilan');
   if(!s.noGene&&FINGERS.some(([f])=>s.gene[f]==null||s.gene[f]===''))k.add('fin');
   if(s.blocs.some(b=>!b.cot||!b.ok||(b.ok==='Non'&&!b.cause)))k.add('blocs');
   return wizSteps().findIndex(([x])=>k.has(x));}
@@ -477,18 +481,20 @@ function viewMatin(){const m=D.matin;
   capBlock('matin','Ex. score de sommeil Garmin, variabilité cardiaque.')+
   (D.sent.matin?'<p class="hint">Déjà envoyé le '+esc(D.sent.matin)+'. Renvoyer ajoute une correction.</p>':'');}
 
-function viewSeance(){const s=D.seance,p=curPlan();let h='';
+function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
   const typ=s.type||p?.type||'Bloc';
   h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
   '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
   (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
   '</section>';
   if(p&&p.cont){const {pre,steps}=splitSteps(p.cont);
-    h+='\x01prevu\x02<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
-    steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details><div class="tri">'+
+    h+='\x01prevu\x02<section class="card"><h3>Ce qui était prévu</h3><p class="hint">Pour lire la séance. Tu diras ce que tu as fait à l\'étape Bilan.</p>'+
+    steps.map(st=>'<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details></div>').join('')+
+    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
+    done='<section class="card"><h3>Ce que tu as fait</h3><p class="hint">Touche ce que tu as fait. Une note seulement si ça a changé.</p>'+
+    steps.map((st,i)=>{const v=s.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><div class="tri">'+
       [['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'" data-k="seance.steps.'+i+'.st" data-v="'+l+'" aria-pressed="'+(v.st===l)+'">'+l+'</button>').join('')+'</div>'+
-      (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'}).join('')+
-    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';}
+      (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'}).join('')+'</section>';}
   const g=s.gain;
   h+='\x01renfo\x02<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
@@ -517,7 +523,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
 '</section>';
   const ad=autoDuree();
-  h+='\x01bilan\x02<section class="card"><h3>Bilan</h3>'+(echaufIdx()<0?'<label class="l">Échauffement fait ?</label>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf):'')+
+  h+='\x01bilan\x02'+done+'<section class="card"><h3>Bilan</h3>'+(echaufIdx()<0?'<label class="l">Échauffement fait ?</label>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf):'')+
   '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
   (ad!=null?'<p class="hint">Durée calculée : '+hhmm(ad)+(s.depart?'':' (jusqu\'à maintenant, l\'heure de départ sera notée à l\'envoi)')+'. Touche une durée ci-dessous seulement pour la corriger.</p>':'<p class="hint">Mets l\'heure d\'arrivée et de départ, ou la durée directement.</p>')+
   '<label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,ad!=null?String(ad):(p?.duree||'0'))+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
