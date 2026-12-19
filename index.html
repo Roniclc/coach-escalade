@@ -240,6 +240,28 @@ details[open]>:not(summary){animation:open .22s ease-out}
 .gstate{font-weight:600;margin:6px 0;color:var(--ok)}
 #setupbox button.lnk,#v-reglages #setupbox button.lnk{background:none;color:var(--mute);text-decoration:underline;height:auto;margin-top:8px;font:400 15px -apple-system,system-ui,sans-serif}
 details.adv{margin-top:14px}details.adv summary{color:var(--mute);cursor:pointer;padding:6px 0}
+.swpick{display:block;text-align:center;cursor:pointer}
+label.lnk.swpick{margin-top:14px}
+.swh{margin:18px 0 6px;font-size:1rem}
+.swthumb{display:block;width:100%;padding:0;border:0;margin-top:10px;border-radius:12px;overflow:hidden;background:var(--line);min-height:120px;cursor:pointer}
+.swthumb img{display:block;width:100%;max-height:260px;object-fit:cover}
+.swsave{width:100%;margin-top:14px;background:var(--accent,#ff6b35);color:#fff;border-style:solid;font-weight:700}
+.swp{text-align:left;flex:1}
+body.swlock{overflow:hidden}
+.swov{position:fixed;inset:0;z-index:60;background:#0b0f19;color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.swtop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
+.swtop b{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.swtop .x{color:#fff;border-color:rgba(255,255,255,.4)}
+.swvp{position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.swin{position:absolute;left:0;top:0;transform-origin:0 0}
+.swin img,.swin svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-touch-callout:none}
+.swbar{padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:#111827}
+.swbar .hint{color:#cbd5e1}
+.swbar .chip{background:#1f2937;color:#fff;border-color:#374151}
+.swbar .chip[aria-pressed=true]{background:#fff;color:#111827}
+.swokb{background:#fff;color:#111827;border:0;border-radius:999px;padding:8px 16px;font-weight:700}
+.swbar .row{margin-top:6px}
+.swdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid;margin-right:6px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -417,7 +439,11 @@ let flushing=false,lastErr='';
 async function enqueue(job){
   if(job.kind==='seance'){for(const j of await jobsAll())if(j.kind==='seance'&&j.day===job.day){job.payload.captures=(j.payload.captures||[]).concat(job.payload.captures||[]);await jobDel(j.id);}}
   job.created=parisNow();await jobAdd(job);await showQueue();return flush(true);}
-function applyResult(job,res){if(job.kind==='setprofil'||job.kind==='addtest'){profilDone(job,res);return;}if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:cfg().nom||'Moi',text:job.payload.text,statut:res.coach==='limite'?'Limite atteinte':'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
+function applyResult(job,res){
+  if(job.kind==='wallput'){const m=wallMap();m[job.localId]=res.id;save('coach:wallmap',m);photoGet(job.localId).then(b=>b&&photoPut(res.id,b)).catch(()=>{});
+    const w=load('coach:walls')||{};if(w[job.payload.lieu]?.id===job.localId)w[job.payload.lieu].id=res.id;save('coach:walls',w);(cache.walls=cache.walls||{})[job.payload.lieu]={id:res.id,at:w[job.payload.lieu]?.at||parisNow()};save('coach:plans',cache);return;}
+  if(job.kind==='spray'){const p=Object.assign({},job.prob,{row:res.rows[0],photo:job.payload.items[0].values[8],statut:'Actif'});(cache.spray=cache.spray||[]).push(p);save('coach:plans',cache);return;}
+  if(job.kind==='spraymaj'){cache.spray=(cache.spray||[]).filter(x=>x.row!==job.row);save('coach:plans',cache);return;}if(job.kind==='setprofil'||job.kind==='addtest'){profilDone(job,res);return;}if(job.kind==='question'){(cache.chat=cache.chat||[]).push({row:res.rows[0],at:job.payload.stamp,from:cfg().nom||'Moi',text:job.payload.text,statut:res.coach==='limite'?'Limite atteinte':'En attente'});save('coach:plans',cache);return;}if(job.kind==='blocmaj'){cache.blocs=(cache.blocs||[]).filter(x=>x.row!==job.payload.items[0].row);save('coach:plans',cache);return;}const key='coach:'+job.day;const st=(job.day===day?D:load(key))||blank();
   if(job.kind==='matin')st.sent.matin=job.created;
   if(job.kind==='seance'){const nb=job.payload.nChutes||0;const prevL=job.prevLinks||[],prevT=job.prevTexte||'';
     const nx=job.payload.nEx??(res.rows.length-1-nb);const lr=res.rows.slice(1+nb+nx);const listRows=[];(job.payload.listIdx||[]).forEach((bi,k)=>{listRows[bi]=lr[k];});
@@ -430,6 +456,9 @@ let watchUntil=0;setInterval(()=>{if(Date.now()<watchUntil&&document.visibilityS
 function doneText(job,res){return doneText0(job,res)+coachLine(res);}
 function doneText0(job,res){
   if(job.kind==='blocmaj')return 'Bloc retiré de tes blocs en cours.';
+  if(job.kind==='wallput')return 'Photo du spray wall rangée dans ton Drive.';
+  if(job.kind==='spray')return 'Problème « '+(job.prob?.nom||'')+' » enregistré.';
+  if(job.kind==='spraymaj')return 'Problème retiré du spray wall.';
   if(job.kind==='setprofil')return job.payload.entretien?'Entretien de départ enregistré dans ton profil.'+(res&&res.coach==='programme'?' Le coach prépare ton programme : il arrive dans les messages du coach et le Calendrier, en général en quelques minutes.':''):'Profil enregistré.';
   if(job.kind==='addtest')return job.payload.note?'Résultat de force enregistré.':'Nouveau record enregistré.';
   if(job.kind==='question')return res&&res.coach==='limite'?(res.limite||'Limite de messages atteinte.'):'Message envoyé.';
@@ -438,7 +467,8 @@ function doneText0(job,res){
   return 'Séance du '+nice(job.day)+' enregistrée.'+(res.coach&&res.coach!=='off'&&res.coach!=='skip'?'':'\nLe coach la lira à sa prochaine relance ou quand tu lui écris.');}
 async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stopped=false;
   try{for(const job of await jobsAll()){
-    try{const res=await api({action:job.kind==='matin'||job.kind==='blocmaj'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
+    try{if(job.kind==='spray'){const v=job.payload.items[0].values;if(/^local-/.test(v[8])&&wallMap()[v[8]])v[8]=wallMap()[v[8]];}
+    const res=await api({action:job.kind==='matin'||job.kind==='blocmaj'||job.kind==='spray'||job.kind==='spraymaj'?'save':job.kind,...job.payload});await jobDel(job.id);applyResult(job,res);sent.push(doneText(job,res));lastErr='';}
     catch(e){lastErr=e instanceof NetErr?'':errText(e);if(!(e instanceof NetErr)){job.error=lastErr;await jobPut(job);}stopped=true;break;}}}
   finally{flushing=false;}
   if(sent.length)say(sent.join('\n\n'),'ok');
@@ -446,7 +476,7 @@ async function flush(fromSend){if(flushing)return;flushing=true;let sent=[],stop
   if(sent.length&&!stopped)refreshPlans();
   await showQueue();if(sent.length)render();}
 async function showQueue(){let js=[];try{js=await jobsAll();}catch(e){}
-  const pq=js.filter(j=>j.kind==='question');const ch=pq.length!==pendingQ.length;pendingQ=pq;if(ch&&tab==='discussion'&&!busy)render();
+  pendingSpray=js.filter(j=>j.kind==='spray');const pq=js.filter(j=>j.kind==='question');const ch=pq.length!==pendingQ.length;pendingQ=pq;if(ch&&tab==='discussion'&&!busy)render();
   $('queue').innerHTML=js.length?'<div class="note info"><span>'+js.length+' envoi'+(js.length>1?'s':'')+' en attente'+(lastErr?' : '+esc(lastErr):(js.length>1?', ils partiront':', il partira')+' dès que tu captes')+'.</span><button type="button" id="retry">Réessayer</button></div>':'';}
 const b64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(blob);});
 async function capsPayload(k){const out=[];let i=0;for(const im of images[k]){i++;out.push({title:'Coach '+day+' '+(k==='capture'?(D.cap.type||'capture'):k==='matin'?'matin':'séance')+' '+parisStamp().slice(11).replace(':','h')+(images[k].length>1?' ('+i+')':'')+'.jpg',b64:await b64(im.blob)});}return out;}
@@ -524,7 +554,7 @@ async function sendQuestion(sec){sec=sec||chatSec;const raw=String(chatDrafts[se
 const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
 let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
 async function refreshPlans(){const from=addDays(iso(new Date()),-7),to=addDays(iso(new Date()),14);
-  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:(cache.msgs||[]).filter(m=>m.day<from).concat(r.msgs||[]),chat:r.chat||[],blocs:r.blocs||cache.blocs||[],from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
+  try{const r=await api({action:'plans',from,to});cache={plans:r.plans||{},matin:r.matin||{},msgs:(cache.msgs||[]).filter(m=>m.day<from).concat(r.msgs||[]),chat:r.chat||[],blocs:r.blocs||cache.blocs||[],spray:r.spray||cache.spray||[],walls:r.walls||cache.walls||{},from,to,at:parisNow()};save('coach:plans',cache);prefillMatin();render();}catch(e){if(!(e instanceof NetErr))say(errText(e),'err');}}
 async function loadPlan(d){if(cache.from&&d>=cache.from&&d<=cache.to)return;
   try{const r=await api({action:'plans',from:d,to:d});cache.plans[d]=(r.plans||{})[d]||[];if(r.matin?.[d])cache.matin[d]=r.matin[d];const seen=new Set((cache.msgs||[]).map(m=>m.day+'|'+m.at+'|'+m.text));cache.msgs=(cache.msgs||[]).concat((r.msgs||[]).filter(m=>m.day===d&&!seen.has(m.day+'|'+m.at+'|'+m.text)));save('coach:plans',cache);prefillMatin();render();}catch(e){}}
 const planOf=d=>cache.plans[d]||(cache.from&&d>=cache.from&&d<=cache.to?[]:undefined);
@@ -572,10 +602,108 @@ const hhmm=n=>n>=60?Math.floor(n/60)+' h '+pad(n%60):n+' min';
 const placeOf=b=>b.pl==='Salle'?curLieu():(b.pl||'');
 const enCours=place=>(cache.blocs||[]).filter(x=>x.lieu===place&&!(D.sent.done||[]).includes(x.row));
 function viewBlocs(){const done=D.sent.done||[];const all=(cache.blocs||[]).filter(x=>!done.includes(x.row));
-  if(!all.length)return '<section class="card"><h3>Blocs en cours</h3><p class="hint">Aucun bloc en cours. Quand tu envoies une séance avec un bloc pas enchaîné, il arrive ici. La prochaine fois, dans l\'onglet Séance, ajoute un bloc et choisis « Déjà essayé » pour le reprendre.</p></section>';
+  setTimeout(swFill,0);
+  if(!all.length)return viewSpray()+'<section class="card"><h3>Blocs en cours</h3><p class="hint">Aucun bloc en cours. Quand tu envoies une séance avec un bloc pas enchaîné, il arrive ici. La prochaine fois, dans l\'onglet Séance, ajoute un bloc et choisis « Déjà essayé » pour le reprendre.</p></section>';
   const lieux=[...new Set(all.map(x=>x.lieu||'Sans lieu'))];
-  return lieux.map(l=>'<section class="card"><h3>'+esc(l)+'</h3>'+all.filter(x=>(x.lieu||'Sans lieu')===l).map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+(x.last?' · dernier essai '+esc(/^\d{4}-\d\d-\d\d$/.test(x.last)?nice(x.last):x.last):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'</section>').join('')+
+  return viewSpray()+lieux.map(l=>'<section class="card"><h3>'+esc(l)+'</h3>'+all.filter(x=>(x.lieu||'Sans lieu')===l).map(x=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.seances?' · '+esc(x.seances)+' séance'+(Number(x.seances)>1?'s':''):'')+(x.last?' · dernier essai '+esc(/^\d{4}-\d\d-\d\d$/.test(x.last)?nice(x.last):x.last):'')+'</span></span><button type="button" class="x" data-demonte="'+x.row+'">Démonté</button></div>').join('')+'</section>').join('')+
   '<p class="hint">Pour noter un nouvel essai, va dans Séance, ajoute un bloc et choisis « Déjà essayé ». Un bloc enchaîné sort de la liste tout seul.</p>';}
+// ---------- Spray wall ----------
+// Photo du mur par salle : gardée sur le téléphone (IndexedDB « coach-walls ») et copiée dans le Drive (action wallput).
+// Un problème = des prises posées sur la photo, en positions de 0 à 1, écrit dans l'onglet « Spray wall » du Sheet.
+const SWT=[['m','Main','#2f7cf6'],['p','Pied','#f5c518'],['d','Départ','#1fb45a'],['t','Top','#e5484d']];
+const SWR=.018;
+let wdbp=null;
+const wdb=()=>wdbp||(wdbp=new Promise((ok,ko)=>{const r=indexedDB.open('coach-walls',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);}));
+const wtx=async(mode,fn)=>{const db=await wdb();return new Promise((ok,ko)=>{const t=db.transaction('photos',mode);const q=fn(t.objectStore('photos'));t.oncomplete=()=>ok(q?.result);t.onerror=()=>ko(t.error);});};
+const photoGet=id=>wtx('readonly',st=>st.get(id));
+const photoPut=(id,blob)=>wtx('readwrite',st=>st.put(blob,id));
+const wallMap=()=>load('coach:wallmap')||{};
+const realId=id=>wallMap()[id]||id;
+// Mur actuel de chaque salle : celui du téléphone s'il est plus récent que celui du script
+function wallsNow(){const loc=load('coach:walls')||{},srv=cache.walls||{},out={};
+  [...new Set(Object.keys(loc).concat(Object.keys(srv)))].forEach(l=>{const a=loc[l],b=srv[l];out[l]=a&&(!b||String(a.at)>=String(b.at))?a:b;});return out;}
+const photoUrls={};
+function photoUrl(id){if(!id)return Promise.resolve(null);const rid=realId(id);if(!photoUrls[rid])photoUrls[rid]=photoUrl0(id,rid).then(u=>{if(!u)delete photoUrls[rid];return u;});return photoUrls[rid];}
+async function photoUrl0(id,rid){
+  let blob=null;try{blob=await photoGet(rid)||(rid!==id?await photoGet(id):null);}catch(e){}
+  if(!blob&&!/^local-/.test(rid)&&navigator.onLine&&ready()){try{const r=await api({action:'wallget',id:rid});const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);blob=new Blob([u8],{type:'image/jpeg'});await photoPut(rid,blob);}catch(e){}}
+  return blob?URL.createObjectURL(blob):null;}
+async function shrinkWall(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url;});
+  const sc=Math.min(1,2048/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);return new Promise(r=>c.toBlob(r,'image/jpeg',.8));}
+const b64Of=blob=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(blob);});
+async function setWallPhoto(lieu,file){say('Préparation de la photo…');const blob=await shrinkWall(file);const id='local-'+Date.now();
+  await photoPut(id,blob);const w=load('coach:walls')||{};w[lieu]={id,at:parisNow()};save('coach:walls',w);
+  await enqueue({kind:'wallput',day,localId:id,payload:{lieu,b64:await b64Of(blob)}});render();}
+let swLieu=null,pendingSpray=[];
+const swDraft=()=>load('coach:spraydraft')||{holds:[],styles:[]};
+const setSwDraft=d=>save('coach:spraydraft',d);
+const sprayHolds=s=>{try{return JSON.parse(s||'[]').map(h=>({x:+h.x,y:+h.y,t:h.t||'m'}));}catch(e){return [];}};
+const holdsSum=hs=>SWT.map(([k,l])=>{const n=hs.filter(h=>h.t===k).length;return n?n+' '+l.toLowerCase()+(n>1&&k!=='t'&&k!=='d'?'s':''):null;}).filter(Boolean).join(', ')||'aucune prise';
+function viewSpray(){const L=LIEUX_().filter(x=>x!=='Autre');if(!swLieu||!L.includes(swLieu))swLieu=L[0];
+  const W=wallsNow()[swLieu],d=swDraft();
+  const list=(cache.spray||[]).filter(x=>x.lieu===swLieu).concat(pendingSpray.map(j=>j.prob).filter(x=>x&&x.lieu===swLieu));
+  let h='<section class="card"><details class="capd" data-capd="sw"'+(capOpen.sw?' open':'')+'><summary><h3>Spray wall'+(list.length?' <span class="psub">· '+list.length+'</span>':'')+'</h3></summary>'+
+    (L.length>1?'<div class="chips">'+L.map(x=>'<button type="button" class="chip" data-swlieu="'+esc(x)+'" aria-pressed="'+(x===swLieu)+'">'+esc(x)+'</button>').join('')+'</div>':'');
+  if(!W){h+='<p class="hint">Prends ton spray wall de '+esc(swLieu)+' en photo, bien de face et en entier. Tu traceras ensuite tes problèmes dessus.</p><label class="add swpick">Prendre le mur en photo<input type="file" accept="image/*" class="swfile" hidden></label></details></section>';return h;}
+  h+='<button type="button" class="swthumb" data-swview="wall" aria-label="Voir le mur en grand"><img alt="Spray wall de '+esc(swLieu)+'" data-swimg="'+esc(W.id)+'"></button>';
+  h+='<h4 class="swh">Nouveau problème</h4><button type="button" class="add" data-swedit="1">'+(d.holds?.length&&d.lieu===swLieu?'Modifier les prises ('+esc(holdsSum(d.holds))+')':'Tracer les prises sur la photo')+'</button>'+
+    '<label class="l">Nom</label><input type="text" data-sw="nom" value="'+esc(d.lieu===swLieu?d.nom||'':'')+'" placeholder="Ex. La traversée des réglettes">'+
+    '<label class="l">Cotation</label>'+chips('sw:cot',GRADES['Fontainebleau (6A, 6B…)'],d.lieu===swLieu?d.cot:'')+
+    '<label class="l">Style</label>'+mchips('sw:styles',STYLES,d.lieu===swLieu?d.styles:[])+
+    '<button type="button" class="add swsave" data-swsave="1">Enregistrer le problème</button>';
+  h+='<h4 class="swh">Problèmes de '+esc(swLieu)+'</h4>'+(list.length?list.map((x,i)=>'<div class="encours"><button type="button" class="lnk swp" data-swprob="'+(x.row||'p'+i)+'"><b>'+esc(x.nom)+'</b> <span class="hint">'+esc([x.cot,x.styles].filter(Boolean).join(' · '))+(x.row?'':' · pas encore envoyé')+'</span></button>'+(x.row?'<button type="button" class="x" data-swdel="'+x.row+'">Retirer</button>':'')+'</div>').join(''):'<p class="hint">Aucun problème pour l\'instant.</p>');
+  h+='<label class="lnk swpick">Changer la photo du mur<input type="file" accept="image/*" class="swfile" hidden></label><p class="hint">Les problèmes déjà tracés gardent leur photo.</p></details></section>';
+  return h;}
+// Remplit les miniatures après l'affichage (la photo peut venir du Drive)
+function swFill(){document.querySelectorAll('img[data-swimg]').forEach(async im=>{const u=await photoUrl(im.dataset.swimg);if(u&&im.isConnected)im.src=u;});}
+// ---------- éditeur et visionneuse ----------
+let sw=null;
+async function swOpen(o){const url=await photoUrl(o.photo);if(!url){say('Photo du mur pas encore disponible sur ce téléphone : reconnecte-toi au réseau.','err');return;}
+  sw=Object.assign({mode:'m',s:1,tx:0,ty:0},o,{url});
+  const ov=document.createElement('div');ov.id='swov';ov.className='swov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label',o.ro?'Problème '+(o.title||''):'Tracer les prises');
+  ov.innerHTML='<div class="swtop"><button type="button" class="x" id="swclose">'+(o.ro?'Fermer':'Annuler')+'</button><b>'+esc(o.title||'Tracer les prises')+'</b>'+(o.ro?'<span></span>':'<button type="button" class="swokb" id="swok">Terminé</button>')+'</div>'+
+    '<div class="swvp" id="swvp"><div class="swin" id="swin"><img id="swimg" alt="" draggable="false"><svg id="swsvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div>'+
+    '<div class="swbar">'+(o.ro?'<p class="hint">'+esc(o.sub||'')+'</p>':'<div class="chips">'+SWT.map(([k,l,c])=>'<button type="button" class="chip" data-swmode="'+k+'" aria-pressed="'+(k===sw.mode)+'"><i class="swdot" style="border-color:'+c+'"></i>'+l+'</button>').join('')+'</div><p class="hint" id="swcount"></p>')+
+    '<div class="row g"><button type="button" class="chip" data-swz="-1" aria-label="Dézoomer">−</button><button type="button" class="chip" data-swz="1" aria-label="Zoomer">+</button></div><p class="hint">'+(o.ro?'Zoom à deux doigts, ou avec − et +.':'Zoom à deux doigts. Touche une prise pour la marquer, touche un point pour l\'enlever.')+'</p></div>';
+  document.body.appendChild(ov);document.body.classList.add('swlock');
+  const im=$('swimg');im.onload=()=>{sw.nw=im.naturalWidth;sw.nh=im.naturalHeight;swFit();swDraw();};im.src=url;swBind();}
+function swClose(){$('swov')?.remove();document.body.classList.remove('swlock');sw=null;}
+function swFit(){const vp=$('swvp').getBoundingClientRect(),f=Math.min(vp.width/sw.nw,vp.height/sw.nh);sw.w=sw.nw*f;sw.h=sw.nh*f;sw.vw=vp.width;sw.vh=vp.height;
+  const inn=$('swin');inn.style.width=sw.w+'px';inn.style.height=sw.h+'px';$('swsvg').setAttribute('viewBox','0 0 '+sw.nw+' '+sw.nh);sw.s=1;swClamp();swApply();}
+function swClamp(){const W=sw.w*sw.s,H=sw.h*sw.s;sw.tx=W<=sw.vw?(sw.vw-W)/2:Math.min(0,Math.max(sw.vw-W,sw.tx));sw.ty=H<=sw.vh?(sw.vh-H)/2:Math.min(0,Math.max(sw.vh-H,sw.ty));}
+function swApply(){$('swin').style.transform='translate('+sw.tx+'px,'+sw.ty+'px) scale('+sw.s+')';}
+function swZoomAt(ns,px,py){ns=Math.min(10,Math.max(1,ns));const cx=(px-sw.tx)/sw.s,cy=(py-sw.ty)/sw.s;sw.s=ns;sw.tx=px-cx*ns;sw.ty=py-cy*ns;swClamp();swApply();}
+function swDraw(){const r=sw.nw*SWR,sk=sw.nw*.0045;
+  $('swsvg').innerHTML=sw.holds.map(hd=>{const c=(SWT.find(x=>x[0]===hd.t)||SWT[0])[2];const x=hd.x*sw.nw,y=hd.y*sw.nh;
+    return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(r+sk).toFixed(1)+'" fill="none" stroke="#fff" stroke-width="'+(sk*.8).toFixed(1)+'" opacity=".85"/><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="none" stroke="'+c+'" stroke-width="'+sk.toFixed(1)+'"/>';}).join('');
+  const n=$('swcount');if(n)n.textContent='Prises : '+holdsSum(sw.holds)+'.';}
+function swTap(px,py){if(sw.ro)return;const x=(px-sw.tx)/sw.s/sw.w,y=(py-sw.ty)/sw.s/sw.h;if(x<0||y<0||x>1||y>1)return;
+  const rx=SWR*1.4,ry=SWR*1.4*sw.nw/sw.nh;const i=sw.holds.findIndex(hd=>((hd.x-x)/rx)**2+((hd.y-y)/ry)**2<=1);
+  if(i>=0)sw.holds.splice(i,1);else sw.holds.push({x:+x.toFixed(4),y:+y.toFixed(4),t:sw.mode});swDraw();}
+function swBind(){const vp=$('swvp'),P=new Map();let tap=null,pin=null;
+  if(window.ResizeObserver){let w0=0,h0=0;const ro=new ResizeObserver(()=>{if(!sw||!$('swvp'))return ro.disconnect();if(!sw.nw)return;const r=vp.getBoundingClientRect();if(Math.abs(r.width-w0)>1||Math.abs(r.height-h0)>1){w0=r.width;h0=r.height;swFit();}});ro.observe(vp);}
+  const rel=e=>{const b=vp.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top};};
+  vp.addEventListener('pointerdown',e=>{try{vp.setPointerCapture(e.pointerId);}catch(err){}P.set(e.pointerId,rel(e));
+    if(P.size===1){tap={...rel(e),t:Date.now(),ok:true};}
+    else if(P.size===2){if(tap)tap.ok=false;const [a,b]=[...P.values()];pin={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:sw.s,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,cx:((a.x+b.x)/2-sw.tx)/sw.s,cy:((a.y+b.y)/2-sw.ty)/sw.s};}});
+  vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;const prev=P.get(e.pointerId),cur=rel(e);P.set(e.pointerId,cur);
+    if(P.size>=2&&pin){const [a,b]=[...P.values()];const ns=Math.min(10,Math.max(1,pin.s*Math.hypot(a.x-b.x,a.y-b.y)/pin.d));const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;sw.s=ns;sw.tx=mx-pin.cx*ns;sw.ty=my-pin.cy*ns;swClamp();swApply();}
+    else if(P.size===1){sw.tx+=cur.x-prev.x;sw.ty+=cur.y-prev.y;swClamp();swApply();if(tap&&Math.hypot(cur.x-tap.x,cur.y-tap.y)>8)tap.ok=false;}});
+  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(P.size<2)pin=null;
+    if(P.size===0){if(tap&&tap.ok&&Date.now()-tap.t<600){const c=rel(e);swTap(c.x,c.y);}tap=null;}else tap=null;};
+  vp.addEventListener('pointerup',up);vp.addEventListener('pointercancel',e=>{P.delete(e.pointerId);pin=null;tap=null;});
+  vp.addEventListener('wheel',e=>{e.preventDefault();const c=rel(e);swZoomAt(sw.s*(e.deltaY<0?1.15:1/1.15),c.x,c.y);},{passive:false});}
+async function swSave(){const d=swDraft();const miss=[];if(d.lieu!==swLieu||!(d.holds||[]).length)miss.push('les prises');if(!String(d.nom||'').trim())miss.push('le nom');if(!d.cot)miss.push('la cotation');
+  if(miss.length){say('Il manque : '+miss.join(', ')+'.','err');return;}
+  const W=wallsNow()[swLieu];const stamp=parisNow();
+  const prob={lieu:swLieu,nom:d.nom.trim(),cot:d.cot,styles:(d.styles||[]).join(', '),prises:JSON.stringify(d.holds),photo:d.photo||W.id,date:day};
+  const values=[day,txt(swLieu),txt(prob.nom),txt(prob.cot),txt(prob.styles),prob.prises,'Actif','Saisi via l\'appli le '+stamp+'.',prob.photo];
+  setSwDraft({holds:[],styles:[]});
+  await enqueue({kind:'spray',day,prob,payload:{items:[{tab:'Spray wall',guardCol:8,values}]}});render();}
+async function swDel(row){const x=(cache.spray||[]).find(y=>y.row===row);if(!x)return;
+  const values=[x.date,txt(x.lieu),txt(x.nom),txt(x.cot),txt(x.styles),x.prises,'Démonté','Saisi via l\'appli, retiré le '+parisNow()+'.',x.photo];
+  await enqueue({kind:'spraymaj',day,row,payload:{items:[{tab:'Spray wall',row,guardCol:8,values}]}});}
 const WSTEPS=[['prevu','Prévu'],['seance','Séance'],['blocs','Blocs'],['renfo','Autre'],['bilan','Bilan'],['fin','Gêne']];
 let sstep=0;
 function wizSteps(){return WSTEPS.filter(([k])=>k!=='prevu'||(curPlan()?.cont));}
@@ -852,6 +980,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='entgo'){entOn=true;estep=0;render();window.scrollTo({top:0});return;}
   if(b.id==='entquit'){entOn=false;render();say('Tes réponses sont gardées sur ce téléphone. Reprends quand tu veux depuis Profil.');return;}
   if(b.dataset.ez!=null){entGo(Number(b.dataset.ez));return;}
+  if(b.dataset.k&&b.dataset.k==='sw:cot'){const d=swDraft();if(d.lieu!==swLieu)Object.assign(d,{lieu:swLieu,holds:[],nom:'',styles:[]});d.cot=d.cot===b.dataset.v?'':b.dataset.v;setSwDraft(d);render();return;}
+  if(b.dataset.m&&b.dataset.m==='sw:styles'){const d=swDraft();if(d.lieu!==swLieu)Object.assign(d,{lieu:swLieu,holds:[],nom:'',cot:''});const a=d.styles||[];const j=a.indexOf(b.dataset.v);if(j>=0)a.splice(j,1);else a.push(b.dataset.v);d.styles=a;setSwDraft(d);render();return;}
   if(b.dataset.k&&b.dataset.k.startsWith('pf:')){const k=b.dataset.k.slice(3);setPE(k,String(pval(k))===b.dataset.v?'':b.dataset.v);render();return;}
   if(b.dataset.m&&b.dataset.m.startsWith('pf:')){const k=b.dataset.m.slice(3);const a=plist(k);const j=a.indexOf(b.dataset.v);if(j>=0)a.splice(j,1);else a.push(b.dataset.v);setPE(k,a.join(', '));render();return;}
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
@@ -874,6 +1004,16 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();if(tab==='retours')loadRetours();if(tab==='accueil'&&navigator.onLine)refreshPlans();return;}
   if(b.dataset.home){const t=iso(new Date());if(day!==t){day=t;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};prefillMatin();}const v=b.dataset.home;$('drawer').hidden=true;tab=v;say('');if(v==='profil')loadProfil();render();animate('in');window.scrollTo(0,0);if(v==='semaine')loadRange();restoreDay();return;}
+  if(b.dataset.swlieu){swLieu=b.dataset.swlieu;render();return;}
+  if(b.dataset.swmode&&sw){sw.mode=b.dataset.swmode;document.querySelectorAll('[data-swmode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return;}
+  if(b.dataset.swz&&sw){swZoomAt(sw.s*(b.dataset.swz==='1'?1.5:1/1.5),sw.vw/2,sw.vh/2);return;}
+  if(b.id==='swclose'){swClose();return;}
+  if(b.id==='swok'&&sw){const d=swDraft();setSwDraft(Object.assign(d,{lieu:sw.lieu,holds:sw.holds,photo:sw.photo}));swClose();render();return;}
+  if(b.dataset.swedit){const d=swDraft(),W=wallsNow()[swLieu];const same=d.lieu===swLieu&&(d.holds||[]).length;swOpen({lieu:swLieu,photo:same&&d.photo?d.photo:W.id,holds:same?d.holds.slice():[]});return;}
+  if(b.dataset.swview){const W=wallsNow()[swLieu];swOpen({ro:true,photo:W.id,holds:[],title:'Spray wall de '+swLieu});return;}
+  if(b.dataset.swprob){const k=b.dataset.swprob;const x=(cache.spray||[]).find(y=>String(y.row)===k)||pendingSpray.map(j=>j.prob)[Number(k.slice(1))];if(x){const hs=sprayHolds(x.prises);swOpen({ro:true,photo:x.photo,holds:hs,title:x.nom,sub:[x.cot,x.styles,holdsSum(hs)].filter(Boolean).join(' · ')});}return;}
+  if(b.dataset.swsave){swSave();return;}
+  if(b.dataset.swdel){swDel(Number(b.dataset.swdel));return;}
   if(b.dataset.chatsend){chatSec=b.dataset.chatsend;submit();return;}
   if(b.dataset.gochat){const x=CSECS.some(c=>c[0]===b.dataset.gochat)?b.dataset.gochat:'all';chatSec=x;$('drawer').hidden=true;tab='discussion';capOpen['chat-'+x]=true;say('');render();animate('in');if(navigator.onLine)refreshPlans();setTimeout(()=>{const f=$('chatin-'+x);if(f)f.scrollIntoView({behavior:'smooth',block:'center'});},120);return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
@@ -890,9 +1030,10 @@ document.addEventListener('input',e=>{const ba=/^seance\.blocs\.(\d+)\.bdAutre$/
   if(e.target.dataset?.ef!=null){entForce[e.target.dataset.ef]=e.target.value;save('coach:entforce',entForce);return;}
   if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
   if(e.target.dataset?.bc!=null){boards()[Number(e.target.dataset.bc)].custom=e.target.value;setBoards();updGo();return;}
+  if(e.target.dataset?.sw){const d=swDraft();if(d.lieu!==swLieu)Object.assign(d,{lieu:swLieu,holds:[],cot:'',styles:[]});d[e.target.dataset.sw]=e.target.value;setSwDraft(d);return;}
   if(e.target.classList?.contains('chatin')){const x=e.target.dataset.sec||'all';chatSec=x;chatDrafts[x]=e.target.value;save('coach:chatdrafts',chatDrafts);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k.startsWith('chat-')||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x.startsWith('chat-')||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
-document.addEventListener('change',async e=>{if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='sw'||k.startsWith('chat-')||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x==='sw'||x.startsWith('chat-')||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
+document.addEventListener('change',async e=>{if(e.target.classList?.contains('swfile')){const f=e.target.files?.[0];if(f){try{await setWallPhoto(swLieu,f);}catch(err){say('Photo illisible : '+errText(err),'err');}}return;}if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('bdsel')){const x=D.seance.blocs[Number(e.target.dataset.i)];if(x){const v=e.target.value;if(v==='Autre'){x.bdAutreOn=true;x.pl=String(x.bdAutre||'').trim()||'Autre board';}else{x.bdAutreOn=false;x.pl=v;}x.lastBoard=x.pl;persist();render();}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
     if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});{const m=/^(.*) \((\d)\/\d\)$/.exec(String(x.cot||''));if(m){bl.cot=m[1];bl.sub=m[2];}else delete bl.sub;}if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(bl.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=bl.cot;bl.cot='Autre';}}else{delete bl.ref;}
