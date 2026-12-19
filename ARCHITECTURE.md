@@ -1,7 +1,7 @@
 # Architecture — Bloach (Coach escalade)
 
 ## Portée
-État initial documenté à partir du frontend présent sur main lors de la création de cette documentation. Le serveur Google Apps Script est externe ; ses implémentations, son stockage, ses autorisations et son déploiement ne sont pas audités ici. Le code courant prévaut sur cette synthèse.
+État initial documenté à partir du frontend présent sur main lors de la création de cette documentation. Le serveur Google Apps Script est externe ; une synthèse de la source fournie figure ci-dessous, sans audit du déploiement réel. Le code courant prévaut sur cette synthèse.
 
 ## Carte du dépôt
 | Fichier | Responsabilité |
@@ -30,6 +30,21 @@ Actions littérales relevées : jour, plans, wallget, profil, retours, loginpoll
 Types de tâches relevés dans la file : question, wallput, spray, spraymaj, setprofil, addtest, blocmaj, matin, capture, seance. Un type de tâche n'est pas nécessairement une action API homonyme. Vérifier enqueue, flush, applyResult et le serveur avant tout changement.
 Les réponses du coach peuvent arriver après l'envoi initial ; coachLine prévoit un suivi différé. Respecter les comportements asynchrones existants.
 
+## Backend Google Apps Script
+Synthèse établie le 19 décembre 2026 à partir du code serveur et du manifeste fournis par le propriétaire. Le code source serveur reste hors du dépôt public ; demander sa version actuelle pour les interventions qui en dépendent. Le déploiement effectif et les données réelles n'ont pas été vérifiés.
+
+- Web app GAS, runtime V8, fuseau Europe/Paris. Services Google Sheets et Drive ; service avancé Drive v3 pour les captures et l'OCR. Les autorisations nécessaires doivent être vérifiées lors de toute évolution du manifeste.
+- doPost distribue les actions JSON ; réponses avec ok et, en cas d'échec, error. La connexion Google et les sessions sont gérées côté serveur ; les utilisateurs disposent de leur propre classeur et dossier de captures.
+- Lecture : plans (from, to : dates ISO ; renvoie plans, matin, msgs, chat, blocs, spray, walls), jour (day ; restauration des saisies), retours, profil.
+- Écriture : save (items), seance (items, appli, captures et état facultatif), capture, question, setprofil, addtest. Les écritures dans Sheets utilisent notamment save, firstEmpty, isoOf et LockService. Les numéros de lignes retournés sont utilisés par le frontend ; préserver leur signification.
+- Spray wall : wallput et wallget ; stockage Drive des photos et onglet Spray wall pour les blocs. Les coordonnées des prises sont normalisées sur la photo.
+- Authentification : config, login, loginpoll ; préserver la compatibilité avec login.html. Ne jamais enregistrer de valeurs d'authentification dans le dépôt.
+- Onglets métier principaux : Planning, Appli, Logbook, Chutes, Exercices, Blocs en cours, Profil, Assessment, Discussion, Messages du coach, Journal du coach, Spray wall, Tests, Projets. Vérifier les colonnes exactes dans la source avant de modifier des écritures.
+- Coach : deux parcours distincts, automatisation externe pour le compte propriétaire et API Claude pour les comptes invités. Les invités utilisent une file de traitements différés (coachQueue, coachRun), avec daily pour le quotidien et planStep pour le programme, les bilans et la révision du planning. Les sorties IA structurées sont réinjectées dans Sheets ; préserver leurs schémas et les règles sportives existantes. Des quotas de discussion et un mécanisme de déduplication limitent les appels. Ne pas modifier les modèles, quotas ou prompts sans demande.
+- Déclencheurs définis par installer : bilan hebdomadaire le dimanche vers 18 h 30 et révisions du planning vers 6 h et 14 h (heure de Paris) pour les invités. Leur installation effective n'est pas vérifiée. Le traitement différé utilise également un déclencheur ponctuel.
+- Aucune modification du serveur ni aucun redéploiement n'est effectué par une PR de documentation. Pour les changements GAS, fournir un fichier ou un patch à appliquer dans l'éditeur et préciser les éventuelles étapes de déploiement, autorisations et tests.
+- La source complète, les identifiants, les données personnelles et les valeurs des secrets doivent rester hors du dépôt public.
+
 ## Stockage et fonctionnement hors ligne
 - localStorage : configuration, état journalier, préférences, brouillons et caches applicatifs (préfixe coach: pour de nombreuses clés).
 - IndexedDB coach, version 1 : object store jobs, clé id auto-incrémentée. enqueue et flush gèrent les envois différés ; applyResult réconcilie les résultats.
@@ -40,4 +55,4 @@ Les réponses du coach peuvent arriver après l'envoi initial ; coachLine prévo
 ## Déploiement et vérification
 Le code du service worker mentionne GitHub Pages ; vérifier la configuration effective avant de changer le déploiement. Le backend GAS est déployé séparément ; aucune modification serveur n'est implicite dans une PR frontend.
 Checklist selon le périmètre : syntaxe, rendu mobile, ouverture PWA, connexion, saisie hors ligne, reprise réseau, absence de doublons/perte de données, mise à jour du cache, compatibilité API.
-Les tests automatisés disponibles et la procédure de déploiement GAS restent à inventorier.
+Les tests automatisés disponibles et la procédure effective de déploiement GAS restent à inventorier.

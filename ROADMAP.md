@@ -5,8 +5,10 @@ Ce document distingue les décisions du propriétaire des suggestions techniques
 ## Décisions confirmées
 - Mettre en place une documentation technique partagée entre les assistants IA dans le dépôt GitHub.
 
+- Conserver provisoirement le code GAS hors de GitHub ; documenter uniquement son architecture sans secrets.
+
 ## Propositions à valider
-- Documenter les contrats d'API et le déploiement Google Apps Script à partir d'une source serveur assainie, sans secrets ni données privées.
+- Compléter les contrats d'API détaillés et vérifier le déploiement Google Apps Script lors des interventions concernées, à partir de la source serveur actuelle assainie.
 - Inventorier les tests existants et établir un petit jeu de tests de régression PWA (connexion, hors ligne, synchronisation, mise à jour).
 - Cartographier les fonctionnalités et leurs dépendances au fur et à mesure des interventions, sans refonte préventive.
 
