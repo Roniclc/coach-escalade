@@ -796,15 +796,86 @@ function planExercise(text){
     p.optional=/(?:^|\s)facultati(?:f|ve)(?:\s|$|[.)])/i.test(source);
   }return p;
 }
-function planExercises(st){let body=String(st.body||st.title||'').trim(),i=body.indexOf(':');if(i>=0&&body.slice(0,i).trim()===st.title)body=body.slice(i+1).trim();
+function planLegacyExercises(st){let body=String(st.body||st.title||'').trim(),i=body.indexOf(':');if(i>=0&&body.slice(0,i).trim()===st.title)body=body.slice(i+1).trim();
   const lines=body.split(/\n\s*(?:[-•*]\s+|(?=[^\n]*\|))/).map(x=>x.replace(/^[-•*]\s+/,'').trim()).filter(Boolean);
   return (lines.length?lines:[body||st.title]).map(planExercise);}
+// Structuration locale du texte : le programme original reste la référence.
+const PLAN_COUNT_FIELDS=[['blocks','Blocs / problèmes'],['passes','Passages au total'],['attempts','Essais au total'],['clean','Passages propres']];
+const planCountTarget=(p,k)=>p[k]??'';
+const planCountActual=(p,row,k)=>row.actual?.[k]??'';
+const planCondition=/\b(?:si|sinon|seulement si|à condition|en cas)\b/i;
+const planRestriction=/^(?:pas de|aucun[e]?|arrêt|stop|fin à|rien à|ne pas|consigne|compte rendu|si |gêne|douleur|main gauche|main droite|index|petit doigt|annulaire)/i;
+const planBudget=st=>{const m=st.title.match(/(\d+)\s*min\b/i);return m?Number(m[1]):'';};
+const planBody=st=>{const body=String(st.body||st.title||'').trim(),i=body.indexOf(':');return i>=0&&body.slice(0,i).toLowerCase().startsWith(st.title.replace(/…$/,'').toLowerCase())?body.slice(i+1).trim():body;};
+const planFirstSentence=s=>s.split(/\.\s+(?=[A-ZÀ-Ý])/)[0].replace(/\.$/,'').trim();
+const planBase=(name,source,kind='free')=>({...planExercise(name),name,source,kind,series:'',reps:'',d:'',kg:'',rest:''});
+function planClimb(source,name=source){
+  const p=planBase(name,source,'climb'),first=planFirstSentence(source),target=first.match(/(?:^|[\s:])(\d+)\s+(?:des?\s+)?(?:blocs?|problèmes?)\b/i);
+  if(target&&!planCondition.test(first)&&!/\b(?:max(?:imum)?|au plus)\b/i.test(first.slice(Math.max(0,target.index-12),target.index+target[0].length+12)))p.blocks=Number(target[1]);
+  const each=source.match(/\b(\d+|deux|trois)\s+passages?\s+(?:chacun|par bloc)\b/i)||source.match(/\bchacun\s+(deux|trois|\d+)\s+fois\b/i)||source.match(/\b(?:chacun\s+)?grimpé\s+(deux|trois|\d+)\s+fois\b/i);
+  const number=x=>x==='deux'?2:x==='trois'?3:Number(x);
+  if(p.blocks&&each&&!/\bmax\b/i.test(each[0]))p.passes=p.blocks*number(each[1].toLowerCase());
+  const rest=source.match(/\b(\d+)\s*(min|s|sec)\s+de repos\b/i);if(rest)p.rest=planTime(rest[1]+rest[2]);
+  const caps=[...source.matchAll(/\b(\d+)\s+essais?\s+(?:au plus|maximum|max)\b/gi)];
+  const cap=caps.find(m=>!/^(?:\s+au total)?\s+par (?:bloc|problème)/i.test(source.slice(m.index+m[0].length)));if(cap)p.attemptCap=Number(cap[1]);
+  const per=source.match(/\b(\d+)\s+(essais?|passages?)\s+(?:max(?:imum)?|au plus)(?:\s+au total)?\s+par (?:bloc|problème)/i);if(per)p.perCap=per[1]+' '+per[2];
+  return p;
+}
+function planWarm(st,body){
+  const first=planFirstSentence(body),parts=first.split(/,\s*(?:puis\s+)?(?=\d+\s+(?:blocs?|problèmes?)\b)/i);
+  if(parts.length<2&&!/^(?:\d+\s+(?:blocs?|problèmes?)\b|(?:épaules|poignets|mobilité)\b)/i.test(first))return null;
+  if(parts.some(x=>planCondition.test(x)||planRestriction.test(x)))return null;
+  return parts.map(x=>/^\d+\s+(?:blocs?|problèmes?)\b/i.test(x)?planClimb(x,x.replace(/^\d+\s+/,'').replace(/^./,c=>c.toUpperCase())):planBase(x.replace(/^./,c=>c.toUpperCase()),x));
+}
+function planStrength(st,body){
+  const names='(?:relevés? de jambes(?: en suspension)?(?: lents?)?|front lever(?: groupé)?|pompes|tractions(?: lestées)?|suspensions?|gainage)';
+  const dose='(\\d+)\\s*[x×]\\s*(\\d+)(?:\\s*(sec|min|s|répétitions?|rép\\.?)\\b)?';
+  const re=new RegExp('('+names+')\\s+'+dose,'gi'),matches=[...body.matchAll(re)];
+  if(!matches.length)return null;
+  const alt=/en alternance avec/i.test(body),conditional=/\bseulement si\b/i.test(body),otherCondition=planCondition.test(body);
+  const rest=body.match(/(\d+)\s*(s|sec|min)\s+entre chaque exercice/i);
+  const group=alt&&matches.length>=2&&/en alternance avec/i.test(body.slice(matches[0].index+matches[0][0].length,matches[1].index));
+  if(alt&&!group)return null;
+  let variants=null,condition='';
+  if(conditional&&group){
+    const tail=body.slice(matches[1].index+matches[1][0].length),cond=tail.match(new RegExp('^\\s*seulement si\\s+(.+?),\\s*sinon\\s+'+dose+'\\s+et\\s+'+dose,'i'));
+    if(!cond)return null;
+    condition=cond[1];variants=[{series:Number(cond[2]),value:Number(cond[3]),unit:cond[4]||''},{series:Number(cond[5]),value:Number(cond[6]),unit:cond[7]||''}];
+  }else if(otherCondition)return null;
+  const makeDose=(series,value,unit)=>({series:Number(series),reps:/^(s|sec|min)$/i.test(unit||'')?'':Number(value),d:/^(s|sec|min)$/i.test(unit||'')?planTime(value+unit):''});
+  return matches.map((m,i)=>{
+    const p={...planBase(m[1].replace(/^./,c=>c.toUpperCase()),m[0],'strength'),...makeDose(m[2],m[3],m[4])};
+    if(group&&i<2){p.group='alternance';if(rest)p.rest=planTime(rest[1]+rest[2]);if(variants){p.variants={progression:makeDose(m[2],m[3],m[4]),base:makeDose(variants[i].series,variants[i].value,variants[i].unit)};p.condition=condition;p.series='';p.reps='';p.d='';}}
+    return p;
+  });
+}
+function planParsed(st){
+  const body=planBody(st);
+  if(/\|(?:\s*[^|\n]+=[^|\n]+)|\n\s*[-•*]\s+/i.test(body)||/^[-•*]\s+/.test(body))return planLegacyExercises(st).map(p=>({...p,kind:p.d!==''||p.reps!==''||p.series!==''?'strength':'free'}));
+  if(planZone(st)==='echx'){const warm=planWarm(st,body);if(warm)return warm;}
+  if(planZone(st)==='renfo'){const strength=planStrength(st,body);if(strength)return strength;}
+  if(planZone(st)==='blocs'){const p=planClimb(body,st.title.replace(/\s+\d+\s*min\b/i,''));if(planCondition.test(planFirstSentence(body))||planCondition.test(st.title)){delete p.blocks;delete p.passes;p.conditional=true;}return [p];}
+  return planLegacyExercises(st).map(p=>({...p,kind:p.d!==''||p.reps!==''||p.series!==''?'strength':'free'}));
+}
+function planExercises(st){
+  const r=planRecord(st),base=r?.exercises||(r?planLegacyExercises(st):planParsed(st));
+  return base.map(p=>p.variants&&r?.variant?{...p,...p.variants[r.variant]}:p);
+}
+const planVariantNeeded=st=>planExercises(st).some(p=>p.variants)&&!planRecord(st)?.variant;
+function planChoose(i,v){
+  const st=coachSteps()[i];if(!st||!['base','progression'].includes(v)||!planExercises(st).some(p=>p.variants))return;
+  const r=planRecord(st,true);if(Object.values(r.rows).some(x=>x.choice||x.chrono?.length)){say('Variante déjà utilisée : adapte les quantités exercice par exercice.','info');return;}
+  r.variant=v;planSync(st);persist();render();
+}
+function planCountDiff(p,row){return PLAN_COUNT_FIELDS.some(([k])=>planCountTarget(p,k)!==''&&planCountActual(p,row,k)!==''&&!planEqual(planCountTarget(p,k),planCountActual(p,row,k)));}
+function planCountReport(p,row){return PLAN_COUNT_FIELDS.map(([k,label])=>{const a=planCountActual(p,row,k),t=planCountTarget(p,k);return a!==''?label+' : '+a+(t!==''?' / prévu '+t:''):'';}).filter(Boolean).join(' · ');}
+
 function coachSteps(p=curPlan()){if(!p?.cont)return [];const {steps}=splitSteps(p.cont);return steps.length?steps:[{n:'1',title:'Programme du coach',body:p.cont}];}
-const planZone=st=>/chauff/i.test(st.title)?'echx':/compl|renfo|gainage|pompe|mobil|étir|etir|soulever|lift|antago|suspens|poutre|front|récup|recup/i.test(st.title)?'renfo':'blocs';
+const planZone=st=>/^\s*(?:bloc\s+d['’])?\s*[éEe]chauff/i.test(st.title)?'echx':/compl|renfo|gainage|pompe|mobil|étir|etir|soulever|lift|antago|suspens|poutre|front|récup|recup/i.test(st.title)?'renfo':'blocs';
 const planKey=st=>String(st.n)+'\n'+st.body;
 const planLegacy=(st,i)=>{const x=D.seance.steps[i]||{};return x.planKey&&x.planKey!==planKey(st)?{}:x;};
 function planSync(st){const i=coachSteps().findIndex(s=>planKey(s)===planKey(st));if(i<0)return;const status=planBlockStatus(st,i),v=planLegacy(st,i);D.seance.steps[i]={...v,st:status==='Partiel'?'Modifié':status,planKey:planKey(st)};}
-function planRecord(st,create=false){let records=D.seance.planExec||[];let r=records.find(x=>x.key===planKey(st));if(!r&&create){r={key:planKey(st),n:st.n,title:st.title,source:st.body,rows:{}};D.seance.planExec=records.concat(r);}return r;}
+function planRecord(st,create=false){let records=D.seance.planExec||[];let r=records.find(x=>x.key===planKey(st));if(!r&&create){r={key:planKey(st),n:st.n,title:st.title,source:st.body,rows:{},exercises:planParsed(st)};D.seance.planExec=records.concat(r);}return r;}
 function planRow(st,j,create=false){const r=planRecord(st,create);if(!r)return {};if(create&&!r.rows[j])r.rows[j]={};return r.rows[j]||{};}
 function planActual(p,row){const a={};for(const k of ['name',...PLAN_FIELDS.map(x=>x[0])])a[k]=Object.prototype.hasOwnProperty.call(row.actual||{},k)?row.actual[k]:p[k];return a;}
 const planEqual=(a,b)=>String(a??'').trim()===String(b??'').trim();
