@@ -24,8 +24,12 @@ Le frontend est essentiellement regroupé dans index.html, sans supposer de fram
 - Chronomètre et entraînement : timerBlock, tmCmd, chrSeq, viewEntrain.
 - Traduction : t, trNode, i18nStart, setLang ; LANGS ne contient actuellement que le français. Ne pas supposer que toutes les traductions présentes sont actives.
 
+## Parcours Séance
+- Prévu (si un plan existe), Séance, Grimpe, Compléments, Bilan. Grimpe regroupe l’échauffement et les blocs, dans deux cartes repliables avec le style `capd` existant ; le minuteur de repos reste accessible. Les champs d’échauffement existants et son statut (planifié ou non) sont conservés dans Grimpe. Les autres étapes du plan, le bilan, la gêne, le retour du coach et les captures restent accessibles dans Bilan. La validation redirige vers l’étape qui contient les champs manquants.
+- Les deux sélecteurs d’entraînements partagent la bibliothèque locale mais ont des choix indépendants. Les enregistrements utilisent toujours `seance.chr` et le descriptif existant : le préfixe `Échauffement — ` distingue les blocs notés dans Grimpe des compléments, sans changer les champs API ni les colonnes Sheets. Les anciens enregistrements restent dans Compléments. Le statut global d’échauffement reste un choix explicite de l’utilisateur.
+
 ## Blocs d’entraînement réutilisables
-- Les blocs nommés, leurs étapes et leurs tours restent dans `coach:chronos` (localStorage) et sont sélectionnables dans Séance → Autre. Chaque effort a un nom libre et une catégorie, avec catégorie personnalisée pour Autre.
+- Les blocs nommés, leurs étapes et leurs tours restent dans `coach:chronos` (localStorage) et sont sélectionnables dans Séance → Grimpe (Échauffement) et Séance → Compléments. Chaque effort a un nom libre et une catégorie, avec catégorie personnalisée pour Autre.
 - Chaque étape, y compris les repos, peut être automatique (durée positive, clic anticipé possible) ou manuelle (durée facultative, aucun avancement à expiration). Le repos entre les tours peut également être manuel ; en automatique, 0 désactive ce repos. Le rattrapage après veille ne saute jamais une étape manuelle. Les anciennes étapes de durée restent automatiques, les anciennes répétitions restent manuelles sans décompte ; aucune suppression du stockage local.
 - Les catégories et modes apparaissent dans le descriptif existant du bloc noté ; aucun nouveau champ API ni nouvelle colonne Sheets. Les blocs restent locaux à l’appareil, comme auparavant.
 
