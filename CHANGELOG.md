@@ -3,6 +3,9 @@
 Ce journal démarre avec la documentation commune aux assistants IA. Il ne reconstitue pas les anciens commits ; consulter l'historique Git pour les changements antérieurs.
 
 ## Non publié
+### Grimpe simplifiée
+- Liste unique des blocs saisis affichée dans deux sections Échauffement et Corps de séance, mêmes champs de saisie dans chacune et libellés adaptés au type de séance (bloc, voie ou ascension pour les profils mixtes), programme et comparaison repliables. La phase est utilisée automatiquement pour la comparaison ; anciens blocs sans phase conservés. Suppression des anciennes cases et compteurs de grimpe affichés ; les valeurs historiques restent conservées.
+- Comparaison locale globale des quantités, styles, cotations, supports et limites explicites d’essais, sans double comptage ni blocage des blocs libres. Chronos personnels préservés, accès échauffement déplacé dans Compléments. Cache v60, aucun appel IA supplémentaire.
 ### Séances interactives du coach
 - Suivi par exercice, paramètres modifiables, statut calculé, chrono et compte rendu détaillé dans le Logbook existant. Prévu reste une vue du texte d’origine. Lecture locale renforcée des programmes libres : échauffement, compteurs de grimpe, alternance, choix de variante, consignes originales et reprise des séries confirmées. Aucun appel IA ni format imposé au coach.
 - Espacement du bouton chrono, emoji supprimé, section de validation de l’échauffement dédiée ; cache v59.
