@@ -742,12 +742,12 @@ function wizLast(){return sstep>=wizSteps().length-1;}
 function echaufIdx(){return coachSteps().findIndex(st=>planZone(st)==='echx');}
 function echaufVal(){const s=D.seance,ws=coachSteps().map((st,i)=>({st,i})).filter(x=>planZone(x.st)==='echx');if(!ws.length)return s.echauf;const states=ws.map(({st,i})=>planBlockStatus(st,i));return states.every(x=>x==='Fait')?'Oui':states.every(x=>x==='Pas fait')?'Non':states.some(Boolean)?'Partiel':'';}
 function missingSeance(){const s=D.seance,out=[];
-  if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');if(!echaufVal())out.push('échauffement');
+  if(dureeOf()==null)out.push('durée');if(s.effort==null||s.effort==='')out.push('effort');
   if(!s.noGene&&FINGERS.some(([k])=>s.gene[k]==null||s.gene[k]===''))out.push('gêne aux doigts (ou « Aucune gêne »)');
   s.blocs.forEach((b,i)=>{const n=(b.nom||'').trim()||'bloc '+(i+1);if(!b.cot)out.push('cotation ('+n+')');if(!b.ok)out.push('enchaîné ? ('+n+')');else if(b.ok==='Non'&&!b.cause)out.push('cause de chute ('+n+')');});
   return out;}
 function missingStep(){const s=D.seance,k=new Set();
-  if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');if(!echaufVal()){k.add('blocs');capOpen.echx=true;}
+  if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');
   if(!s.noGene&&FINGERS.some(([f])=>s.gene[f]==null||s.gene[f]===''))k.add('bilan');
   if(s.blocs.some(b=>!b.cot||!b.ok||(b.ok==='Non'&&!b.cause))){k.add('blocs');capOpen.grimpeBlocs=true;}
   return wizSteps().findIndex(([x])=>k.has(x));}
@@ -889,7 +889,7 @@ function planActual(p,row){const a={};for(const k of ['name',...PLAN_FIELDS.map(
 const planEqual=(a,b)=>String(a??'').trim()===String(b??'').trim();
 function planChanged(p,row){const a=planActual(p,row);return ['name',...PLAN_FIELDS.map(x=>x[0])].some(k=>!planEqual(a[k],p[k]))||planCountDiff(p,row);}
 function planRowStatus(p,row){if(row.choice==='Pas fait')return 'Pas fait';if(row.choice==='Modifié'||row.choice==='Fait'&&(planChanged(p,row)||row.timedDiff))return 'Modifié';return row.choice==='Fait'?'Fait':'';}
-function planBlockStatus(st,i){const ps=planExercises(st),required=ps.map((p,j)=>({p,j})).filter(x=>!x.p.optional),r=planRecord(st);if(!required.length)return 'Fait';if(!r)return planLegacy(st,i).st||'';
+function planBlockStatus(st,i){if(planGrimpe(st)){const e=planGrimpeEntry(st,i);if(e?.total&&(D.seance.blocs||[]).length)return e.status;const old=planRecord(st);if(!old&&!planLegacy(st,i).st)return '';}const ps=planExercises(st),required=ps.map((p,j)=>({p,j})).filter(x=>!x.p.optional),r=planRecord(st);if(!required.length)return 'Fait';if(!r)return planLegacy(st,i).st||'';
   const states=required.map(({p,j})=>planRowStatus(p,r.rows[j]||{}));if(states.every(x=>x==='Fait'))return 'Fait';if(states.every(x=>x==='Pas fait'))return 'Pas fait';if(states.some(x=>x==='Modifié'))return 'Modifié';if(states.some(Boolean))return 'Partiel';return '';}
 function planDose(a){return [a.series!==''?a.series+' série(s)':'',a.reps!==''?a.reps+' rép.':'',a.d!==''?a.d+' s':'',a.kg!==''?a.kg+' kg':'',a.rest!==''?'repos '+a.rest+' s':''].filter(Boolean).join(' · ');}
 function planProgress(st,i){const ps=planExercises(st),r=planRecord(st),required=ps.filter(x=>!x.optional).length,done=ps.filter((p,j)=>!p.optional&&planRowStatus(p,r?.rows[j]||{})==='Fait').length;return (planBlockStatus(st,i)||'À faire')+' · '+done+'/'+required+' obligatoires faits';}
@@ -907,6 +907,87 @@ function planCounterHtml(p,row,attrs){
 function planCautionText(t){const {pre,steps}=splitSteps(t),list=[];if(pre)list.push(pre);for(const st of steps){for(const sentence of st.body.split(/\.\s+(?=[A-ZÀ-Ý])/)){if(planCondition.test(sentence)||planRestriction.test(sentence.trim())||/\b(?:jamais|arrêt|aucune?|pas de|gêne|douleur)\b/i.test(sentence))list.push(st.n+'. '+sentence.trim());}}return list.join('\n\n');}
 function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';const cautions=planCautionText(t);return '<section class="card"><h3>Ordre du programme</h3>'+coachSteps().map((st,i)=>'<div class="row g" style="margin:6px 0"><button type="button" class="x" data-planjump="'+i+'">'+esc(st.n+'. '+st.title)+'</button><span class="hint" data-plan-order-status="'+i+'">'+esc(planBlockStatus(st,i)||'À faire')+'</span></div>').join('')+(cautions?'<details class="capd" data-capd="plan-cautions"'+(capOpen['plan-cautions']?' open':'')+'><summary><h3>Conditions et restrictions à vérifier</h3></summary><p class="hint" style="white-space:pre-line">'+esc(cautions)+'</p></details>':'')+'<details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
 function planRunnable(p,row){const a=planActual(p,row);return p.kind!=='climb'&&!p.conditional&&(p.kind==='strength'||a.d!==''||a.reps!==''||a.series!=='');}
+
+// Liste unique : comparaison indicative, sans créer de nouveaux champs ni affecter les blocs à une phase.
+const planNorm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const planGrimpe=st=>planZone(st)!=='renfo';
+function planGrimpeGoals(st){
+  const body=planBody(st),first=planFirstSentence(body),warm=planZone(st)==='echx',parsed=planParsed(st),title=planNorm(st.title);
+  if(planCondition.test(first)||planCondition.test(title))return [];
+  const chunks=warm?first.split(/[,;]\s*(?:puis\s+)?(?=\d+\s+(?:des?\s+)?(?:blocs?|problèmes?|dalles?|dévers|toits?)\b)/i):parsed.length>1?parsed.filter(p=>p.kind==='climb').map(p=>p.source):[first];
+  return chunks.map((source,j)=>{
+    const text=planNorm(source),t=(warm?'':title+' ')+text;
+    const target=text.match(/(?:^|[\s:])(\d+)\s+(?:des?\s+)?(?:blocs?|problemes?|dalles?|devers|toits?)\b/);
+    if(!target||planCondition.test(text)||planRestriction.test(text)||/\b(?:max(?:imum)?|au plus|au moins|pas plus de|jusqu'a)\b/.test(text.slice(Math.max(0,target.index-20),target.index+target[0].length+10)))return null;
+    const n=Number(target[1]);if(!Number.isInteger(n)||n<1||n>100)return null;
+    const geom=[[/\bdalles?\b/,'Dalle'],[/\bdevers\b/,'Dévers'],[/\btoits?\b/,'Toit'],[/\bvertical(?:e)?\b/,'Vertical']].filter(([re])=>re.test(t));
+    const grip=[[/\breglettes?\b/,'Réglettes'],[/\bplats?\b/,'Plats'],[/\bpinces?\b/,'Pinces'],[/\bbacs?\b/,'Bacs']].filter(([re])=>re.test(t));
+    const supports=[['moonboard','Moonboard'],['spray\\s*wall','Spray wall'],['kilter','Kilter'],['tension\\s*board','Tension Board'],['salle','Salle'],['exterieur','Extérieur']].filter(([s])=>new RegExp('\\b'+s+'\\b').test(t));
+    const lev=text.match(/\bniveaux?\s+(\d{1,2})(?:\s*(ou|et|a|[-–])\s*(\d{1,2}))?\b/);
+    const levels=lev?(lev[3]&&/^(a|[-–])$/.test(lev[2])?Array.from({length:Math.max(0,Math.min(20,Number(lev[3])-Number(lev[1])+1))},(_,k)=>Number(lev[1])+k):[Number(lev[1]),...(lev[3]?[Number(lev[3])]:[])]):[];
+    const grades=!/\b(?:depart|monter|descendre|maximum|max)\b/.test(text)?[...text.matchAll(/(?<![a-z0-9])([4-9][abc]\+?)(?![a-z0-9])/gi)].map(m=>m[1].toUpperCase()):[];
+    const per=planNorm(body).match(/\b(\d+)\s+essais?\s+(?:max(?:imum)?|au plus)(?:\s+au total)?\s+par (?:bloc|probleme)/);
+    const styles=[...(geom.length===1?[geom[0][1]]:[]),...(grip.length===1&&!/\b(?:pas de|aucune?|sans)\b/.test(text)?[grip[0][1]]:[])];
+    const uncheckable=geom.length>1||supports.length>1||styles.some(s=>!STYLES.includes(s));
+    const support=supports.length===1?supports[0][1]:'';
+    return {source,n,styles:styles.filter(s=>STYLES.includes(s)),support,levels,grades,maxPer:per?Number(per[1]):0,uncheckable,optional:/\bfacultati(?:f|ve|fs|ves)\b/.test(text),warm,j};
+  }).filter(c=>c&&!c.optional);
+}
+function planGrimpeEligible(b,g){
+  if(!b.cot||!['Oui','Non'].includes(b.ok))return false;
+  if(g.warm&&b.ok!=='Oui')return false;
+  if(g.styles.some(s=>!(b.styles||[]).includes(s)))return false;
+  if(g.support&&!planNorm(b.pl).startsWith(planNorm(g.support)))return false;
+  const grade=String(b.cot==='Autre'?b.cotAutre||'':b.cot),lvl=grade.match(/^Niveau\s+(\d+)$/i);
+  if(g.levels.length&&(!lvl||!g.levels.includes(Number(lvl[1]))))return false;
+  if(g.grades.length&&!g.grades.includes(grade.toUpperCase()))return false;
+  if(g.maxPer&&(!Number.isInteger(Number(b.ess))||Number(b.ess)<1||Number(b.ess)>g.maxPer))return false;
+  return true;
+}
+function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
+  const entries=steps.map((st,i)=>({st,i,goals:planGrimpe(st)?planGrimpeGoals(st):[]}));
+  const seen=new Set(),rows=blocs.map((b,i)=>({b,i})).filter(({b})=>{const nom=planNorm(b.nom),k=b.ref?'ref:'+b.ref:nom?planNorm(b.pl)+'|'+nom:'';if(!k)return true;if(seen.has(k))return false;seen.add(k);return true;});
+  const slots=entries.flatMap(e=>e.goals.flatMap((g,j)=>Array.from({length:g.n},()=>({i:e.i,j,g,score:(g.levels.length||g.grades.length?8:0)+g.styles.length*4+(g.support?4:0)+(g.maxPer?2:0)}))));
+  slots.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);
+  // Appariement global maximum : priorité aux critères précis, chaque bloc ne compte qu'une fois.
+  const used=new Map();
+  function assign(s,visited){
+    const candidates=rows.filter(({b})=>planGrimpeEligible(b,slots[s].g));
+    for(const {i} of candidates){if(!visited.has(i)&&!used.has(i)){visited.add(i);used.set(i,s);return true;}}
+    for(const {i} of candidates){if(visited.has(i))continue;visited.add(i);if(assign(used.get(i),visited)){used.set(i,s);return true;}}
+    return false;
+  }
+  slots.forEach((_,s)=>assign(s,new Set()));
+  const result=entries.map(e=>{const groups=e.goals.map((g,j)=>({...g,indices:[...used].filter(([,s])=>slots[s].i===e.i&&slots[s].j===j).map(([i])=>i).sort((a,b)=>a-b)}));
+    const total=groups.reduce((n,g)=>n+g.n,0),matched=groups.reduce((n,g)=>n+g.indices.length,0);
+    const status=!total?'':matched===total&&!groups.some(g=>g.uncheckable)?'Fait':matched?'Partiel':'';
+    return {...e,groups,total,matched,status};});
+  return {entries:result,unmatched:blocs.map((_,i)=>i).filter(i=>!used.has(i))};
+}
+function planGrimpeEntry(st,i){return planGrimpeCompare().entries.find(e=>e.i===i&&planKey(e.st)===planKey(st));}
+function planGrimpeLabel(e){return e.total?e.matched+'/'+e.total+' blocs compatibles'+(e.groups.some(g=>g.uncheckable)?' · style/support à vérifier':''):'Non vérifiable automatiquement';}
+function planGrimpeProgram(){
+  const p=curPlan();if(!p?.cont)return '';
+  const steps=coachSteps(p),parsed=splitSteps(p.cont);
+  return '<section class="card"><details class="capd" data-capd="grimpe-program"'+(capOpen['grimpe-program']?' open':'')+'><summary><h3>Programme du coach</h3></summary>'+
+    (parsed.steps.length&&parsed.pre?'<p class="hint" style="white-space:pre-line">'+esc(parsed.pre)+'</p>':'')+
+    steps.map((st,i)=>'<div class="step" id="grimpe-step-'+i+'"><b>'+esc(st.n+'. '+st.title)+'</b><p class="hint" style="white-space:pre-line">'+esc(planBody(st))+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</div>').join('')+'</details></section>';
+}
+function planGrimpeFollow(){
+  const p=curPlan();if(!p?.cont)return '';
+  const a=planGrimpeCompare(),es=a.entries.filter(e=>planGrimpe(e.st));if(!es.length)return '';
+  return '<section class="card" id="grimpe-follow"><details class="capd" data-capd="grimpe-follow"'+(capOpen['grimpe-follow']?' open':'')+'><summary><h3>Suivi du programme</h3></summary>'+
+    es.map(e=>'<div class="step"><div class="row g"><b style="flex:1">'+esc(e.st.n+'. '+e.st.title)+'</b><span class="hint" data-grimpe-match="'+e.i+'">'+esc(planGrimpeLabel(e))+'</span></div></div>').join('')+
+    (a.unmatched.length?'<p class="hint">'+a.unmatched.length+' bloc'+(a.unmatched.length>1?'s':'')+' sans correspondance automatique (libres ou critères non renseignés).</p>':'')+
+    '<p class="hint">Comparaison indicative des blocs saisis. L’ordre réel et les autres consignes ne sont pas vérifiés.</p></details></section>';
+}
+function planGrimpeRefresh(){const el=$('grimpe-follow');if(el){const html=planGrimpeFollow();if(html)el.outerHTML=html;}}
+function planGrimpeReport(st,i){
+  const e=planGrimpeEntry(st,i);if(!e)return '';
+  return st.n+'. '+st.title+' : comparaison indicative, '+planGrimpeLabel(e)+' ; prévu : '+st.body+
+    (e.groups.length?' ; correspondances : '+e.groups.map(g=>g.source+' ['+g.indices.length+'/'+g.n+(g.indices.length?' : '+g.indices.map(k=>blocTxt(D.seance.blocs[k])).join(' / '):'')+']').join(' ; '):'')+
+    ' ; ordre réel et consignes non mesurables non vérifiés';
+}
 
 function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
   return '<div class="bloc plan-coach" id="coach-step-'+i+'"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+(planBudget(st)!==''?'<p class="hint">Durée prévue du bloc : '+planBudget(st)+' min (pas un chrono d’effort).</p>':'')+
@@ -935,8 +1016,9 @@ function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').spl
   const sum=document.querySelector('[data-plan-summary="'+i+'"]');if(sum)sum.textContent='Prévu par le coach · '+planProgress(st,i);const order=document.querySelector('[data-plan-order-status="'+i+'"]');if(order)order.textContent=planBlockStatus(st,i)||'À faire';
   const warm=$('plan-warm-status');if(warm)warm.textContent=echaufVal()||'À faire';
 }
-function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?{}:planLegacy(st,i),status=i<0?'':planBlockStatus(st,i);
-  return st.n+'. '+st.title+' : '+(status?status.toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+(r?.variant?' ; variante : '+r.variant:'')+
+function planReport(st,i,record=null){const comparison=i>=0&&planGrimpe(st)?planGrimpeReport(st,i):'';const r=record||planRecord(st),legacy=i<0?{}:planLegacy(st,i),status=i<0?'':planBlockStatus(st,i);
+  if(comparison&&!r&&!legacy.st&&!legacy.note)return comparison;
+  return (comparison?comparison+' ; ancien suivi déclaré : ':'')+st.n+'. '+st.title+' : '+((comparison?legacy.st:status)?(comparison?legacy.st:status).toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+(r?.variant?' ; variante : '+r.variant:'')+
     (r?' — '+(r.exercises?r.exercises.map(p=>p.variants&&r.variant?{...p,...p.variants[r.variant]}:p):planLegacyExercises(st)).map((p,j)=>{const row=r.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row);
       return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(planCountReport(p,row)?' ; '+planCountReport(p,row):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; '+(row.manualCorrection?'trace chrono (statut corrigé manuellement) : ':'chrono : ')+row.chrono.join(', '):'')+']';}).join(' / '):'');}
 const planSeries=(p,row)=>{const n=planActual(p,row).series;return n===''?1:Number(n);};
@@ -976,7 +1058,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
     (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
   }
   const g=s.gain;
-  h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+
+  h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+'<section class="card"><details class="capd" data-capd="echx-personal"'+(capOpen['echx-personal']?' open':'')+'><summary>Entraînement personnel d’échauffement</summary>'+chrBlock('echx')+'</details></section>'+
   '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
   '<label class="l">Durée</label><div class="row g">'+numIn('seance.mobMin',s.mobMin,5,'0')+'<span class="hint">min</span></div>'+
   '<input type="text" data-f="seance.mobNote" value="'+esc(s.mobNote||'')+'" placeholder="Détail (facultatif)" style="margin-top:8px"></section>'+
@@ -984,7 +1066,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
-  h+='\x01blocs\x02'+planGlobalCard()+echxBlock(s)+'<section class="card"><details class="capd" data-capd="grimpeBlocs"'+(capOpen.grimpeBlocs!==false?' open':'')+'><summary><h3>Blocs et problèmes'+(s.blocs.length?' <span class="psub">· '+s.blocs.length+'</span>':'')+'</h3></summary><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+planCards('blocs')+
+  h+='\x01blocs\x02'+planGrimpeProgram()+'<section class="card"><details class="capd" data-capd="grimpeBlocs"'+(capOpen.grimpeBlocs!==false?' open':'')+'><summary><h3>Blocs et problèmes'+(s.blocs.length?' <span class="psub">· '+s.blocs.length+'</span>':'')+'</h3></summary>'+
   s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):/^Moonboard/.test(b.pl||'')?MOON:BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
     placeBlock(b,i)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
@@ -1008,7 +1090,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
       '<p class="hint">'+(b.ref?'Il reste dans tes blocs en cours.':'Il sera ajouté à tes blocs en cours.')+'</p>':'')+
     (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'<button type="button" class="bfb" data-bf="'+i+'">− Replier ce bloc</button></div></div>'}).join('')+
   '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
-'</details></section>'+timerBlock();
+'</details></section>'+planGrimpeFollow()+timerBlock();
   const ad=autoDuree();
   h+='\x01bilan\x02'+'<section class="card"><h3>Bilan</h3>'+
   '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
@@ -1016,6 +1098,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   '<label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,ad!=null?String(ad):(p?.duree||'0'))+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
   '<label class="l">Effort de la séance, sur 10</label>'+chips('seance.effort',['3','4','5','5.5','6','6.5','7','7.5','8','8.5','9','10'],s.effort)+(p?.rpe?'<div class="hint">Cible : '+esc(p.rpe)+'/10</div>':'')+
   '<label class="l">Meilleure perf du jour</label><input type="text" data-f="seance.perf" value="'+esc(s.perf)+'" placeholder="'+esc(bestGuess()||'Ex. Titan Fall 7A+ enchaîné')+'">'+
+  (echaufIdx()<0?'<details class="capd" data-capd="warm-status"'+(capOpen['warm-status']?' open':'')+'><summary>Échauffement (facultatif)</summary>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf)+'</details>':'')+
   '<label class="l">Ressenti</label><textarea data-f="seance.ressenti" placeholder="Facultatif">'+esc(s.ressenti)+'</textarea></section>';
   const m=D.matin;
   h+='<section class="card"><h3>Gêne pendant et après, sur 10</h3><div style="margin-bottom:6px">'+chips('seance.noGene',['Aucune gêne'],s.noGene?'Aucune gêne':'','hot')+'</div>'+fingers('seance.gene',s.gene,s.geneAutre)+'</section>'+retourCard();
@@ -1197,7 +1280,7 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
-  if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z==='echx')capOpen.echx=true;if(z==='blocs')capOpen.grimpeBlocs=true;const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$('coach-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
+  if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z!=='renfo'){capOpen['grimpe-program']=true;capOpen.grimpeBlocs=true;}const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$(z==='renfo'?'coach-step-'+i:'grimpe-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
   if(b.dataset.planrest){const [i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){const sec=Number(planActual(p,planRow(st,j)).rest);if(Number.isFinite(sec)&&sec>0&&sec<=5940){TM.end=0;TM.left=0;clearInterval(TM.iv);TM.iv=0;TM.dur=sec;localStorage.setItem('coach:timer',sec);capOpen.timer=true;tmCmd('go');$('tmd')?.scrollIntoView({block:'center',behavior:'smooth'});}else say('Renseigne une durée de repos valide.','err');}return;}
   if(b.dataset.planvariant){const [i,v]=b.dataset.planvariant.split(':');planChoose(Number(i),v);return;}
   if(b.dataset.planadjust){const [k,d]=b.dataset.planadjust.split(':'),[i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){planWrite(b,k,Math.max(0,Number(planCountActual(p,planRow(st,j),k)||0)+Number(d)));render();}return;}
@@ -1246,13 +1329,13 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='back'){if(tab==='profil'&&entOn){if(estep>0)entGo(estep-1);return;}if(sstep>0)wizGo(sstep-1);return;}
   if(b.dataset.wz!=null){wizGo(Number(b.dataset.wz));return;}
 });
-document.addEventListener('input',e=>{if(e.target.dataset?.planfield){const f=e.target.dataset.planfield;planWrite(e.target,f,e.target.type==='number'?(e.target.value===''?'':Number(e.target.value)):e.target.value);return;}const ba=/^seance\.blocs\.(\d+)\.bdAutre$/.exec(e.target.dataset?.f||'');if(ba)setTimeout(()=>{const x=D.seance.blocs[Number(ba[1])];if(x){x.pl=String(x.bdAutre||'').trim()||'Autre board';x.lastBoard=x.pl;persist();}},0);const bm=/^seance\.blocs\.(\d+)\.(nom|cotAutre)$/.exec(e.target.dataset?.f||'');if(bm)setTimeout(()=>{const i=Number(bm[1]),b=D.seance.blocs[i],t=document.querySelector('.bft[data-bf="'+i+'"]');if(b&&t)t.innerHTML='<span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i);},0);const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
+document.addEventListener('input',e=>{if(e.target.dataset?.planfield){const f=e.target.dataset.planfield;planWrite(e.target,f,e.target.type==='number'?(e.target.value===''?'':Number(e.target.value)):e.target.value);return;}const ba=/^seance\.blocs\.(\d+)\.bdAutre$/.exec(e.target.dataset?.f||'');if(ba)setTimeout(()=>{const x=D.seance.blocs[Number(ba[1])];if(x){x.pl=String(x.bdAutre||'').trim()||'Autre board';x.lastBoard=x.pl;persist();planGrimpeRefresh();}},0);const bm=/^seance\.blocs\.(\d+)\.(nom|cotAutre)$/.exec(e.target.dataset?.f||'');if(bm)setTimeout(()=>{const i=Number(bm[1]),b=D.seance.blocs[i],t=document.querySelector('.bft[data-bf="'+i+'"]');if(b&&t)t.innerHTML='<span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i);},0);const pf=e.target.dataset?.pf;if(pf!=null){setPE(pf,e.target.value);updGo();return;}
   if(e.target.id==='injin'){injDraft=e.target.value;updGo();return;}
   if(e.target.dataset?.ef!=null){entForce[e.target.dataset.ef]=e.target.value;save('coach:entforce',entForce);return;}
   if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
   if(e.target.dataset?.bc!=null){boards()[Number(e.target.dataset.bc)].custom=e.target.value;setBoards();updGo();return;}
   if(e.target.dataset?.sw){const d=swDraft();if(d.lieu!==swLieu)Object.assign(d,{lieu:swLieu,holds:[],cot:'',styles:[]});d[e.target.dataset.sw]=e.target.value;setSwDraft(d);return;}
-  if(e.target.classList?.contains('chatin')){const x=e.target.dataset.sec||'all';chatSec=x;chatDrafts[x]=e.target.value;save('coach:chatdrafts',chatDrafts);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
+  if(e.target.classList?.contains('chatin')){const x=e.target.dataset.sec||'all';chatSec=x;chatDrafts[x]=e.target.value;save('coach:chatdrafts',chatDrafts);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);if(f.startsWith('seance.blocs.'))planGrimpeRefresh();});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='sw'||k.startsWith('chat-')||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x==='sw'||x.startsWith('chat-')||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
 document.addEventListener('change',async e=>{if(e.target.classList?.contains('swfile')){const f=e.target.files?.[0];if(f){try{await setWallPhoto(swLieu,f);}catch(err){say('Photo illisible : '+errText(err),'err');}}return;}if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('bdsel')){const x=D.seance.blocs[Number(e.target.dataset.i)];if(x){const v=e.target.value;if(v==='Autre'){x.bdAutreOn=true;x.pl=String(x.bdAutre||'').trim()||'Autre board';}else{x.bdAutreOn=false;x.pl=v;}x.lastBoard=x.pl;persist();render();}return;}
