@@ -24,6 +24,11 @@ Le frontend est essentiellement regroupé dans index.html, sans supposer de fram
 - Chronomètre et entraînement : timerBlock, tmCmd, chrSeq, viewEntrain.
 - Traduction : t, trNode, i18nStart, setLang ; LANGS ne contient actuellement que le français. Ne pas supposer que toutes les traductions présentes sont actives.
 
+## Blocs d’entraînement réutilisables
+- Les blocs nommés, leurs étapes et leurs tours restent dans `coach:chronos` (localStorage) et sont sélectionnables dans Séance → Autre. Chaque effort a un nom libre et une catégorie, avec catégorie personnalisée pour Autre.
+- Chaque étape, y compris les repos, peut être automatique (durée positive, clic anticipé possible) ou manuelle (durée facultative, aucun avancement à expiration). Le repos entre les tours peut également être manuel ; en automatique, 0 désactive ce repos. Le rattrapage après veille ne saute jamais une étape manuelle. Les anciennes étapes de durée restent automatiques, les anciennes répétitions restent manuelles sans décompte ; aucune suppression du stockage local.
+- Les catégories et modes apparaissent dans le descriptif existant du bloc noté ; aucun nouveau champ API ni nouvelle colonne Sheets. Les blocs restent locaux à l’appareil, comme auparavant.
+
 ## Contrat frontend / serveur
 api(body) envoie une requête POST JSON à srv(), URL issue de la configuration locale ou d'une valeur par défaut. Le frontend ajoute les informations d'authentification et la langue. La configuration peut utiliser une session ou un secret. Ne pas documenter leurs valeurs.
 Actions littérales relevées : jour, plans, wallget, profil, retours, loginpoll. Cette liste n'est pas exhaustive : certains payloads sont construits dynamiquement.

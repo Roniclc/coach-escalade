@@ -3,6 +3,9 @@
 Ce journal démarre avec la documentation commune aux assistants IA. Il ne reconstitue pas les anciens commits ; consulter l'historique Git pour les changements antérieurs.
 
 ## Non publié
+### Entraînements
+- Noms d’exercices libres, catégories avec Autre personnalisable, passage automatique ou manuel par étape et pour les repos inter-tours ; durée facultative en manuel.
+- Conservation des blocs locaux réutilisables dans Séance → Autre et des comportements historiques ; format API inchangé, cache PWA v56.
 ### Documentation
 - 2026-12-19 : synthèse du backend GAS et du manifeste fournis, des contrats API et du fonctionnement du coach ; aucun code serveur publié.
 - Ajout des instructions de développement AGENTS.md et du point d'entrée Claude CLAUDE.md.
