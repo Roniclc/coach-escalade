@@ -967,12 +967,13 @@ function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
 }
 function planGrimpeEntry(st,i){return planGrimpeCompare().entries.find(e=>e.i===i&&planKey(e.st)===planKey(st));}
 function planGrimpeLabel(e){return e.total?(e.status==='Fait'?'Fait · ':e.matched?'Partiel · ':'À faire · ')+e.matched+'/'+e.total+' blocs compatibles'+(e.groups.some(g=>g.uncheckable)?' · style/support à vérifier':''):'Non vérifiable automatiquement';}
+const grimpeProgramStepKey=i=>'grimpe-detail-'+day+'-'+i;
 function planGrimpeProgram(){
   const p=curPlan();if(!p?.cont)return '';
   const steps=coachSteps(p),parsed=splitSteps(p.cont);
   return '<section class="card"><details class="capd" data-capd="grimpe-program"'+(capOpen['grimpe-program']?' open':'')+'><summary><h3>Programme du coach</h3></summary>'+
     (parsed.steps.length&&parsed.pre?'<p class="hint" style="white-space:pre-line">'+esc(parsed.pre)+'</p>':'')+
-    steps.map((st,i)=>'<div class="step" id="grimpe-step-'+i+'"><b>'+esc(st.n+'. '+st.title)+'</b><p class="hint" style="white-space:pre-line">'+esc(st.body)+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</div>').join('')+'</details></section>';
+    steps.map((st,i)=>{const k=grimpeProgramStepKey(i);return '<details class="step capd" id="grimpe-step-'+i+'" data-capd="'+esc(k)+'"'+(capOpen[k]!==false?' open':'')+'><summary><b>'+esc(st.n+'. '+st.title)+'</b></summary><p class="hint" style="white-space:pre-line">'+esc(st.body)+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</details>';}).join('')+'</details></section>';
 }
 function planGrimpeFollow(){
   const p=curPlan();if(!p?.cont)return '';
@@ -1302,7 +1303,7 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
-  if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z!=='renfo'){capOpen['grimpe-program']=true;capOpen.grimpeBlocs=true;}const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$(z==='renfo'?'coach-step-'+i:'grimpe-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
+  if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z!=='renfo'){capOpen['grimpe-program']=true;capOpen[grimpeProgramStepKey(i)]=true;capOpen.grimpeBlocs=true;}const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$(z==='renfo'?'coach-step-'+i:'grimpe-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
   if(b.dataset.planrest){const [i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){const sec=Number(planActual(p,planRow(st,j)).rest);if(Number.isFinite(sec)&&sec>0&&sec<=5940){TM.end=0;TM.left=0;clearInterval(TM.iv);TM.iv=0;TM.dur=sec;localStorage.setItem('coach:timer',sec);capOpen.timer=true;tmCmd('go');$('tmd')?.scrollIntoView({block:'center',behavior:'smooth'});}else say('Renseigne une durée de repos valide.','err');}return;}
   if(b.dataset.planvariant){const [i,v]=b.dataset.planvariant.split(':');planChoose(Number(i),v);return;}
   if(b.dataset.planadjust){const [k,d]=b.dataset.planadjust.split(':'),[i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){planWrite(b,k,Math.max(0,Number(planCountActual(p,planRow(st,j),k)||0)+Number(d)));render();}return;}
