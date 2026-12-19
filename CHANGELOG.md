@@ -3,6 +3,9 @@
 Ce journal démarre avec la documentation commune aux assistants IA. Il ne reconstitue pas les anciens commits ; consulter l'historique Git pour les changements antérieurs.
 
 ## Non publié
+### Séances interactives du coach
+- Suivi par exercice, paramètres modifiables, statut calculé, chrono et compte rendu détaillé dans le Logbook existant. Prévu reste une vue du texte d’origine. Les programmes non structurés sont traités prudemment ; génération structurée côté serveur non modifiée.
+- Espacement du bouton chrono, emoji supprimé, section de validation de l’échauffement dédiée ; cache v58.
 ### Séance
 - Grimpe regroupe Échauffement et Blocs dans deux cartes repliables ; Autre devient Compléments. Bilan inclut la gêne, le retour du coach et les captures. Les données existantes sont conservées.
 - Blocs d’entraînement lançables dans Échauffement ou Compléments, avec enregistrement distinct dans le descriptif existant ; validation adaptée, format API inchangé et cache PWA v57.
