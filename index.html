@@ -920,7 +920,7 @@ function planGrimpeGoals(st){
     const target=text.match(/(?:^|[\s:])(\d+)\s+(?:des?\s+)?(?:blocs?|problemes?|dalles?|devers|toits?)\b/);
     if(!target||planCondition.test(text)||planRestriction.test(text)||/\b(?:max(?:imum)?|au plus|au moins|pas plus de|jusqu'a)\b/.test(text.slice(Math.max(0,target.index-20),target.index+target[0].length+10)))return null;
     const n=Number(target[1]);if(!Number.isInteger(n)||n<1||n>100)return null;
-    const geom=[[/\bdalles?\b/,'Dalle'],[/\bdevers\b/,'Dévers'],[/\btoits?\b/,'Toit'],[/\bvertical(?:e)?\b/,'Vertical']].filter(([re])=>re.test(t));
+    const geom=[[/\bdalles?\b/,'Dalle'],[/\bdevers\b/,'Dévers'],[/\btoits?\b/,'Toit'],[/\bvertical(?:e)?\b/,'Vertical']].filter(([re])=>re.test(t)&&!/(?:pas de|aucune?|sans)\s+(?:[a-z]+\s+){0,2}$/.test(t.slice(0,t.search(re)).slice(-30)));
     const grip=[[/\breglettes?\b/,'Réglettes'],[/\bplats?\b/,'Plats'],[/\bpinces?\b/,'Pinces'],[/\bbacs?\b/,'Bacs']].filter(([re])=>re.test(t));
     const supports=[['moonboard','Moonboard'],['spray\\s*wall','Spray wall'],['kilter','Kilter'],['tension\\s*board','Tension Board'],['salle','Salle'],['exterieur','Extérieur']].filter(([s])=>new RegExp('\\b'+s+'\\b').test(t));
     const lev=text.match(/\bniveaux?\s+(\d{1,2})(?:\s*(ou|et|a|[-–])\s*(\d{1,2}))?\b/);
@@ -928,13 +928,13 @@ function planGrimpeGoals(st){
     const grades=!/\b(?:depart|monter|descendre|maximum|max)\b/.test(text)?[...text.matchAll(/(?<![a-z0-9])([4-9][abc]\+?)(?![a-z0-9])/gi)].map(m=>m[1].toUpperCase()):[];
     const per=planNorm(body).match(/\b(\d+)\s+essais?\s+(?:max(?:imum)?|au plus)(?:\s+au total)?\s+par (?:bloc|probleme)/);
     const styles=[...(geom.length===1?[geom[0][1]]:[]),...(grip.length===1&&!/\b(?:pas de|aucune?|sans)\b/.test(text)?[grip[0][1]]:[])];
-    const uncheckable=geom.length>1||supports.length>1||styles.some(s=>!STYLES.includes(s));
+    const uncheckable=geom.length>1||supports.length>1||styles.some(s=>!STYLES.includes(s))||/\b(?:pas de|aucune?|sans)\s+(?:dalles?|devers|toits?|vertical)\b/.test(t);
     const support=supports.length===1?supports[0][1]:'';
     return {source,n,styles:styles.filter(s=>STYLES.includes(s)),support,levels,grades,maxPer:per?Number(per[1]):0,uncheckable,optional:/\bfacultati(?:f|ve|fs|ves)\b/.test(text),warm,j};
   }).filter(c=>c&&!c.optional);
 }
 function planGrimpeEligible(b,g){
-  if(!b.cot||!['Oui','Non'].includes(b.ok))return false;
+  if(!b.cot||b.cot==='Autre'&&!String(b.cotAutre||'').trim()||!['Oui','Non'].includes(b.ok))return false;
   if(g.warm&&b.ok!=='Oui')return false;
   if(g.styles.some(s=>!(b.styles||[]).includes(s)))return false;
   if(g.support&&!planNorm(b.pl).startsWith(planNorm(g.support)))return false;
@@ -946,7 +946,7 @@ function planGrimpeEligible(b,g){
 }
 function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
   const entries=steps.map((st,i)=>({st,i,goals:planGrimpe(st)?planGrimpeGoals(st):[]}));
-  const seen=new Set(),rows=blocs.map((b,i)=>({b,i})).filter(({b})=>{const nom=planNorm(b.nom),k=b.ref?'ref:'+b.ref:nom?planNorm(b.pl)+'|'+nom:'';if(!k)return true;if(seen.has(k))return false;seen.add(k);return true;});
+  const seen=new Set(),rows=blocs.map((b,i)=>({b,i})).filter(({b})=>{const nom=planNorm(b.nom),keys=[...(b.ref?['ref:'+b.ref]:[]),...(nom?[planNorm(b.pl)+'|'+nom]:[])];if(keys.some(k=>seen.has(k)))return false;keys.forEach(k=>seen.add(k));return true;});
   const slots=entries.flatMap(e=>e.goals.flatMap((g,j)=>Array.from({length:g.n},()=>({i:e.i,j,g,score:(g.levels.length||g.grades.length?8:0)+g.styles.length*4+(g.support?4:0)+(g.maxPer?2:0)}))));
   slots.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);
   // Appariement global maximum : priorité aux critères précis, chaque bloc ne compte qu'une fois.
@@ -965,7 +965,7 @@ function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
   return {entries:result,unmatched:blocs.map((_,i)=>i).filter(i=>!used.has(i))};
 }
 function planGrimpeEntry(st,i){return planGrimpeCompare().entries.find(e=>e.i===i&&planKey(e.st)===planKey(st));}
-function planGrimpeLabel(e){return e.total?e.matched+'/'+e.total+' blocs compatibles'+(e.groups.some(g=>g.uncheckable)?' · style/support à vérifier':''):'Non vérifiable automatiquement';}
+function planGrimpeLabel(e){return e.total?(e.status==='Fait'?'Fait · ':e.matched?'Partiel · ':'À faire · ')+e.matched+'/'+e.total+' blocs compatibles'+(e.groups.some(g=>g.uncheckable)?' · style/support à vérifier':''):'Non vérifiable automatiquement';}
 function planGrimpeProgram(){
   const p=curPlan();if(!p?.cont)return '';
   const steps=coachSteps(p),parsed=splitSteps(p.cont);
@@ -1527,13 +1527,6 @@ const MOBX=['Hanches','Épaules','Chevilles','Ischios','Dos','Poignets et doigts
 function mobTxt(s){const a=s.mob||[];return a.length||s.mobMin||String(s.mobNote||'').trim()?(a.join(', ')||'mobilité')+(s.mobMin?' ('+s.mobMin+' min)':'')+(String(s.mobNote||'').trim()?' : '+s.mobNote.trim():''):'';}
 const ECHX=['Mobilité','Épaules','Doigts (suspensions)','Blocs faciles','Traversées','Gainage','Montée progressive'];
 function echxTxt(s){const a=(s.echx||[]),d=String(s.echDet||'').trim();return a.length||d?a.join(', ')+(a.length&&d?' ; ':'')+d:'';}
-function echxBlock(s){const a=s.echx||[],n=a.length+(String(s.echDet||'').trim()?1:0),wi=echaufIdx(),p=curPlan();
-  const status=echaufVal();
-  return '<section class="card"><details class="capd" data-capd="echx"'+(capOpen.echx!==false?' open':'')+'><summary><h3>Échauffement'+(status?' <span class="psub">· '+esc(status)+'</span>':n?' · ✓':'')+'</h3></summary>'+
-  '<p class="hint">Ce que tu as fait pour t’échauffer, et le détail si tu veux.</p>'+mchips('seance.echx',ECHX,a)+
-  '<label class="l">Détail</label><textarea data-f="seance.echDet" placeholder="Ex. bloc lift 7 s 30 kg x2, 6 blocs niveau 3">'+esc(s.echDet||'')+'</textarea>'+
-  chrBlock('echx')+
-  planCards('echx')+'<div class="plan-status"><h3>Échauffement fait ?</h3>'+(wi>=0?'<b id="plan-warm-status">'+esc(status||'À faire')+'</b><p class="hint">Calculé à partir des exercices obligatoires prévus.</p>':chips('seance.echauf',['Oui','Partiel','Non'],s.echauf))+'</div></details></section>';}
 const BKINDS=['Board','Salle','Extérieur'],BLIST=['Moonboard 2024 à 40°','Kilter','Tension Board 2','Spray wall','Autre'];
 const bKind=b=>b.pl==='Salle'||b.pl==='Extérieur'?b.pl:'Board';
 const bAutre=b=>bKind(b)==='Board'&&(b.bdAutreOn||!BLIST.includes(b.pl||'Moonboard 2024 à 40°'));
