@@ -812,11 +812,11 @@ const planFirstSentence=s=>s.split(/\.\s+(?=[A-ZÀ-Ý])/)[0].replace(/\.$/,'').t
 const planBase=(name,source,kind='free')=>({...planExercise(name),name,source,kind,series:'',reps:'',d:'',kg:'',rest:''});
 function planClimb(source,name=source){
   const p=planBase(name,source,'climb'),first=planFirstSentence(source),target=first.match(/(?:^|[\s:])(\d+)\s+(?:des?\s+)?(?:blocs?|problèmes?)\b/i);
-  if(target&&!planCondition.test(first)&&!/\b(?:max(?:imum)?|au plus)\b/i.test(first.slice(Math.max(0,target.index-12),target.index+target[0].length+12)))p.blocks=Number(target[1]);
+  if(target&&!planCondition.test(first)&&!/\b(?:max(?:imum)?|au plus|pas plus de|jusqu['’]à|au moins)\b/i.test(first.slice(Math.max(0,target.index-22),target.index+target[0].length+12)))p.blocks=Number(target[1]);
   const each=source.match(/\b(\d+|deux|trois)\s+passages?\s+(?:chacun|par bloc)\b/i)||source.match(/\bchacun\s+(deux|trois|\d+)\s+fois\b/i)||source.match(/\b(?:chacun\s+)?grimpé\s+(deux|trois|\d+)\s+fois\b/i);
   const number=x=>x==='deux'?2:x==='trois'?3:Number(x);
   if(p.blocks&&each&&!/\bmax\b/i.test(each[0]))p.passes=p.blocks*number(each[1].toLowerCase());
-  const rest=source.match(/\b(\d+)\s*(min|s|sec)\s+de repos\b/i);if(rest)p.rest=planTime(rest[1]+rest[2]);
+  const rest=source.match(/\b(\d+)\s*(min|s|sec)\s+de repos\b/i);if(rest&&!planCondition.test(source.slice(Math.max(0,source.lastIndexOf('. ',rest.index)+1),rest.index+rest[0].length)))p.rest=planTime(rest[1]+rest[2]);
   const caps=[...source.matchAll(/\b(\d+)\s+essais?\s+(?:au plus|maximum|max)\b/gi)];
   const cap=caps.find(m=>!/^(?:\s+au total)?\s+par (?:bloc|problème)/i.test(source.slice(m.index+m[0].length))&&(/au plus/i.test(m[0])||/^\s+(?:au total|sur la séance)/i.test(source.slice(m.index+m[0].length))));if(cap)p.attemptCap=Number(cap[1]);
   const per=source.match(/\b(\d+)\s+(essais?|passages?)\s+(?:max(?:imum)?|au plus)(?:\s+au total)?\s+par (?:bloc|problème)/i);if(per)p.perCap=per[1]+' '+per[2];
@@ -826,13 +826,14 @@ function planWarm(st,body){
   const first=planFirstSentence(body),parts=first.split(/,\s*(?:puis\s+)?(?=\d+\s+(?:blocs?|problèmes?)\b)/i);
   if(parts.length<2&&!/^(?:\d+\s+(?:blocs?|problèmes?)\b|(?:épaules|poignets|mobilité)\b)/i.test(first))return null;
   if(parts.some(x=>planCondition.test(x)||planRestriction.test(x)))return null;
+  const extra=body.slice(first.length).replace(/^\.\s*/,'').trim();if(extra&&extra.split(/\.\s+(?=[A-ZÀ-Ý])/).some(x=>!planRestriction.test(x.trim())&&!planCondition.test(x)&&!/^(?:jamais|éviter|rester|garder|respecter|privilégier)\b/i.test(x.trim())))return null;
   return parts.map(x=>/^\d+\s+(?:blocs?|problèmes?)\b/i.test(x)?planClimb(x,x.replace(/^\d+\s+/,'').replace(/^./,c=>c.toUpperCase())):planBase(x.replace(/^./,c=>c.toUpperCase()),x));
 }
 function planStrength(st,body){
   const names='(?:relevés? de jambes(?: en suspension)?(?: lents?)?|front lever(?: groupé)?|pompes|tractions(?: lestées)?|suspensions?|gainage)';
   const dose='(\\d+)\\s*[x×]\\s*(\\d+)(?:\\s*(sec|min|s|répétitions?|rép\\.?)\\b)?';
   const re=new RegExp('('+names+')\\s+'+dose,'gi'),matches=[...body.matchAll(re)];
-  if(!matches.length||matches.some(m=>/\b(?:pas de|aucune?|évite(?:r)? les?|ne pas faire de)\s*$/i.test(body.slice(Math.max(0,m.index-28),m.index))))return null;
+  if(!matches.length||matches.some(m=>/^\s*(?:[-–—]\s*\d|à\s*\d+(?![\d.,]*\s*kg\b)|[.,]\d|ou\s+\d)/i.test(body.slice(m.index+m[0].length)))||matches.some(m=>/\b(?:pas de|aucune?|évite(?:r)? les?|ne pas faire de)\s*$/i.test(body.slice(Math.max(0,m.index-28),m.index))))return null;
   const alt=/en alternance avec/i.test(body),conditional=/\bseulement si\b/i.test(body),otherCondition=planCondition.test(body);
   const rest=body.match(/(\d+)\s*(s|sec|min)\s+entre chaque exercice/i);
   const group=alt&&matches.length>=2&&/en alternance avec/i.test(body.slice(matches[0].index+matches[0][0].length,matches[1].index));
@@ -848,7 +849,9 @@ function planStrength(st,body){
   if([...body.matchAll(/\b\d+\s*[x×]\s*\d+/gi)].some(m=>!ranges.some(([a,b])=>m.index>=a&&m.index+m[0].length<=b)))return null;
   const makeDose=(series,value,unit)=>({series:Number(series),reps:/^(s|sec|min)$/i.test(unit||'')?'':Number(value),d:/^(s|sec|min)$/i.test(unit||'')?planTime(value+unit):''});
   return matches.map((m,i)=>{
-    const p={...planBase(m[1].replace(/^./,c=>c.toUpperCase()),m[0],'strength'),...makeDose(m[2],m[3],m[4])};
+    const tail=body.slice(m.index+m[0].length),charge=tail.match(/^\s*(?:à|avec|lest(?:é)?(?: de)?)\s*([+-]?\d+(?:[.,]\d+)?)\s*kg\b/i)||tail.match(/^\s*([+-]\d+(?:[.,]\d+)?)\s*kg\b/i);
+    const p={...planBase(m[1].replace(/^./,c=>c.toUpperCase()),m[0]+(charge?charge[0]:''),'strength'),...makeDose(m[2],m[3],m[4])};if(charge)p.kg=planNumber(charge[1]);
+    if(matches.length===1&&!otherCondition){const r=body.match(/\b(\d+)\s*(s|sec|min)\s+de repos\s+entre (?:les|chaque) séries?\b/i);if(r)p.rest=planTime(r[1]+r[2]);}
     if(group&&i<2){p.group='alternance';if(rest)p.rest=planTime(rest[1]+rest[2]);if(variants){p.variants={progression:makeDose(m[2],m[3],m[4]),base:makeDose(variants[i].series,variants[i].value,variants[i].unit)};p.condition=condition;p.series='';p.reps='';p.d='';}}
     return p;
   });
@@ -859,7 +862,7 @@ function planParsed(st){
   if(planZone(st)==='echx'){const warm=planWarm(st,body);if(warm)return warm;}
   if(planZone(st)==='renfo'){const strength=planStrength(st,body);if(strength)return strength;}
   if(planZone(st)==='blocs'&&planClimbText.test(st.title+' '+body)){const p=planClimb(body,st.title.replace(/\s+\d+\s*min\b/i,''));if(planCondition.test(planFirstSentence(body))||planCondition.test(st.title)){delete p.blocks;delete p.passes;p.conditional=true;}return [p];}
-  if(planCondition.test(body)||planRestriction.test(body)||planBudget(st)!==''&&body===st.body&&body===st.title)return [planBase(st.title,body)];
+  if(planCondition.test(body)||planRestriction.test(body)||planBudget(st)!==''&&body===st.body&&body===st.title)return [{...planBase(st.title,body),conditional:planCondition.test(body)}];
   return planLegacyExercises(st).map(p=>({...p,kind:p.d!==''||p.reps!==''||p.series!==''?'strength':'free'}));
 }
 function planExercises(st){
@@ -901,8 +904,9 @@ function planCounterHtml(p,row,attrs){
     return '<label class="l">'+label+(target!==''?' · prévu : '+target:'')+'</label><div class="num"><button type="button"'+attrs+' data-planadjust="'+k+':-1" aria-label="moins">−</button><input type="number" min="0" step="1" inputmode="numeric"'+attrs+' data-planfield="'+k+'" value="'+esc(actual)+'" placeholder="0"><button type="button"'+attrs+' data-planadjust="'+k+':1" aria-label="plus">+</button></div>';
   }).join('')+(p.rest?'<p class="hint">Repos prévu : '+esc(p.rest)+' s</p><button type="button" class="x"'+attrs+' data-planrest="1">Démarrer le minuteur de repos</button>':'')+(p.attemptCap?'<p class="hint">Plafond indiqué : '+p.attemptCap+' essais (pas une cible).</p>':'')+(p.perCap?'<p class="hint">Maximum par problème : '+esc(p.perCap)+'.</p>':'')+(p.conditional?'<p class="hint">Consigne conditionnelle : confirme la variante réalisée et note ton choix.</p>':'')+'</div>';
 }
-function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';return '<section class="card"><h3>Ordre du programme</h3>'+coachSteps().map((st,i)=>'<div class="row g" style="margin:6px 0"><button type="button" class="x" data-planjump="'+i+'">'+esc(st.n+'. '+st.title)+'</button><span class="hint">'+esc(planBlockStatus(st,i)||'À faire')+'</span></div>').join('')+'<details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
-function planRunnable(p,row){const a=planActual(p,row);return p.kind!=='climb'&&(p.kind==='strength'||a.d!==''||a.reps!==''||a.series!=='');}
+function planCautionText(t){const {pre,steps}=splitSteps(t),list=[];if(pre)list.push(pre);for(const st of steps){for(const sentence of st.body.split(/\.\s+(?=[A-ZÀ-Ý])/)){if(planCondition.test(sentence)||planRestriction.test(sentence.trim())||/\b(?:jamais|arrêt|aucune?|pas de|gêne|douleur)\b/i.test(sentence))list.push(st.n+'. '+sentence.trim());}}return list.join('\n\n');}
+function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';const cautions=planCautionText(t);return '<section class="card"><h3>Ordre du programme</h3>'+coachSteps().map((st,i)=>'<div class="row g" style="margin:6px 0"><button type="button" class="x" data-planjump="'+i+'">'+esc(st.n+'. '+st.title)+'</button><span class="hint" data-plan-order-status="'+i+'">'+esc(planBlockStatus(st,i)||'À faire')+'</span></div>').join('')+(cautions?'<details class="capd" data-capd="plan-cautions"'+(capOpen['plan-cautions']?' open':'')+'><summary><h3>Conditions et restrictions à vérifier</h3></summary><p class="hint" style="white-space:pre-line">'+esc(cautions)+'</p></details>':'')+'<details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
+function planRunnable(p,row){const a=planActual(p,row);return p.kind!=='climb'&&!p.conditional&&(p.kind==='strength'||a.d!==''||a.reps!==''||a.series!=='');}
 
 function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
   return '<div class="bloc plan-coach" id="coach-step-'+i+'"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+(planBudget(st)!==''?'<p class="hint">Durée prévue du bloc : '+planBudget(st)+' min (pas un chrono d’effort).</p>':'')+
@@ -914,21 +918,21 @@ function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
       (p.kind==='climb'?planCounterHtml(p,row,attrs):'')+'<details class="plan-actual" data-capd="plan-edit-'+i+'-'+j+'"'+(capOpen['plan-edit-'+i+'-'+j]?' open':'')+'><summary>Adapter / renseigner le réalisé</summary>'+
       '<label class="l">Exercice réalisé</label><input type="text"'+attrs+' data-planfield="name" value="'+esc(a.name)+'">'+
       PLAN_FIELDS.filter(([k])=>p.kind!=='climb'||k==='rest').map(([k,label])=>'<label class="l">'+label+(p[k]!==''?' · prévu : '+esc(p[k]):'')+'</label><input type="number" inputmode="decimal"'+attrs+' data-planfield="'+k+'" value="'+esc(a[k])+'" placeholder="Non précisé" '+(k==='kg'?'step="any"':'min="0" step="any"')+'>').join('')+
-      '<label class="l">Note / raison de l’adaptation</label><input type="text"'+attrs+' data-planfield="note" value="'+esc(row.note||'')+'" placeholder="Facultatif">'+
+      '<label class="l">'+(p.conditional?'Variante suivie / raison':'Note / raison de l’adaptation')+'</label><input type="text"'+attrs+' data-planfield="note" value="'+esc(row.note||'')+'" placeholder="Facultatif">'+
       (row.chrono?.length?'<p class="hint">'+esc(row.chrono.join(' ; '))+'</p>':'')+'</details>'+
-      (p.kind==='climb'?'':'<button type="button" class="x" style="margin-top:10px"'+attrs+' data-planrun="one">Lancer le chrono de cet exercice</button>')+'</div>';
+      (p.kind==='climb'||p.conditional?'':'<button type="button" class="x" style="margin-top:10px"'+attrs+' data-planrun="one">Lancer le chrono de cet exercice</button>')+'</div>';
   }).join('')+(ps.some((p,j)=>planRunnable(p,r?.rows[j]||{}))?'<button type="button" class="chgo" data-planblock="'+i+'">Lancer le chrono du bloc</button>':'')+
   '<p class="hint">Le chrono concerne les exercices structurés. La grimpe et les consignes libres se valident manuellement.</p></div>';}
 function planCards(zone,steps=coachSteps()){return steps.map((st,i)=>({st,i})).filter(x=>planZone(x.st)===zone).map(({st,i})=>planDetails(st,i)).join('');}
 function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(!p)return;
   const row=planRow(st,j,true);
   if(PLAN_COUNT_FIELDS.some(x=>x[0]===field)&&value!==''&&(!Number.isInteger(value)||value<0))return;
-  if(field==='status'){if(value==='Fait'&&planVariantNeeded(st)&&p.variants){say('Choisis la variante applicable avant de valider.','info');return;}row.choice=value;if(value==='Fait'&&p.kind==='climb'){row.actual=row.actual||{};for(const [k] of PLAN_COUNT_FIELDS)if(planCountTarget(p,k)!==''&&planCountActual(p,row,k)==='')row.actual[k]=planCountTarget(p,k);}if(row.chrono?.length)row.manualCorrection=true;delete row.doneSets;delete row.timedDiff;}
+  if(field==='status'){if(p.conditional&&value!=='Pas fait'&&!String(row.note||'').trim()){capOpen['plan-edit-'+i+'-'+j]=true;say('Indique dans la note la variante réellement suivie.','info');return;}if(value==='Fait'&&planVariantNeeded(st)&&p.variants){say('Choisis la variante applicable avant de valider.','info');return;}row.choice=value;if(value==='Fait'&&p.kind==='climb'){row.actual=row.actual||{};for(const [k] of PLAN_COUNT_FIELDS)if(planCountTarget(p,k)!==''&&planCountActual(p,row,k)==='')row.actual[k]=planCountTarget(p,k);}if(row.chrono?.length)row.manualCorrection=true;delete row.doneSets;delete row.timedDiff;}
   else if(field==='note')row.note=value;
   else if(field==='name'||PLAN_FIELDS.some(x=>x[0]===field)||PLAN_COUNT_FIELDS.some(x=>x[0]===field)){row.actual=row.actual||{};row.actual[field]=value;}
   planSync(st);persist();
   document.querySelectorAll('[data-planitem="'+i+':'+j+'"][data-planstatus]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.planstatus===planRowStatus(p,row))));
-  const sum=document.querySelector('[data-plan-summary="'+i+'"]');if(sum)sum.textContent='Prévu par le coach · '+planProgress(st,i);
+  const sum=document.querySelector('[data-plan-summary="'+i+'"]');if(sum)sum.textContent='Prévu par le coach · '+planProgress(st,i);const order=document.querySelector('[data-plan-order-status="'+i+'"]');if(order)order.textContent=planBlockStatus(st,i)||'À faire';
   const warm=$('plan-warm-status');if(warm)warm.textContent=echaufVal()||'À faire';
 }
 function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?{}:planLegacy(st,i),status=i<0?'':planBlockStatus(st,i);
@@ -938,7 +942,7 @@ function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?
 const planSeries=(p,row)=>{const n=planActual(p,row).series;return n===''?1:Number(n);};
 const planRemaining=(p,row)=>!planRowStatus(p,row)||!!(row.doneSets&&row.doneSets<planSeries(p,row)&&!row.manualCorrection);
 function planStart(i,only=null){
-  const st=coachSteps()[i];if(!st)return;if(planVariantNeeded(st)){say('Choisis d’abord la variante applicable.','info');return;}const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>{const row=planRow(st,j);return only==null?planRunnable(p,row)&&!p.optional&&planRemaining(p,row):j===only&&p.kind!=='climb';});
+  const st=coachSteps()[i];if(!st)return;if(planVariantNeeded(st)){say('Choisis d’abord la variante applicable.','info');return;}const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>{const row=planRow(st,j);return only==null?planRunnable(p,row)&&!p.optional&&planRemaining(p,row):j===only&&p.kind!=='climb'&&!p.conditional;});
   if(!selected.length){say('Aucun exercice obligatoire restant à lancer. Tu peux relancer un exercice séparément.','info');return;}
   const units=[];for(const {p,j} of selected){const a=planActual(p,planRow(st,j)),n=a.series===''?1:Number(a.series),d=a.d===''?0:Number(a.d),reps=a.reps===''?0:Number(a.reps),rest=a.rest===''?0:Number(a.rest);
     if(!Number.isInteger(n)||n<1||n>100||!Number.isFinite(d)||d<0||!Number.isInteger(reps)||reps<0||!Number.isFinite(rest)||rest<0||a.d!==''&&d===0||a.reps!==''&&reps===0){say('Vérifie les séries, répétitions, durées et repos avant le chrono.','err');return;}
