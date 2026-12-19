@@ -312,13 +312,16 @@ const GRADES={
   'Fontainebleau (6A, 6B…)':['4','4+','5','5+','6A','6A+','6B','6B+','6C','6C+','7A','7A+','7B','7B+','7C','7C+','8A','8A+','8B'],
   'V (V0, V1…)':['VB','V0','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10','V11','V12'],
   'Couleurs':['Jaune','Orange','Vert','Bleu','Rouge','Blanc','Noir','Violet','Autre']};
-const cotOf=b=>b.cot==='Autre'?(String(b.cotAutre||'').trim()||'Autre couleur'):(b.cot||'');
+const cotOf=b=>{const c=b.cot==='Autre'?(String(b.cotAutre||'').trim()||'Autre couleur'):(b.cot||'');const n=b.pl==='Salle'&&b.sub?subOf(curLieu()):0;return c&&n&&Number(b.sub)<=n?c+' ('+b.sub+'/'+n+')':c;};
 const GDEF='Chiffres (niveau 1, 2, 3…)';
 const gradeOf=lieu=>{const g=load('coach:grades')||{};return GRADES[g[lieu]]?g[lieu]:GDEF;};
 const setGrade=(lieu,sys)=>{const g=load('coach:grades')||{};g[lieu]=sys;save('coach:grades',g);};
 const curLieu=()=>{const s=D.seance;return s.lieu==='Autre'?(s.lieuAutre||'Autre'):(s.lieu||LIEUX_()[0]);};
 const maxOf=lieu=>{const g=load('coach:gmax')||{};return Number(g[lieu])||10;};
 const setMax=(lieu,n)=>{const g=load('coach:gmax')||{};g[lieu]=n;save('coach:gmax',g);};
+const subOf=lieu=>{const g=load('coach:gsub')||{};if(g[lieu]!=null)return Number(g[lieu])||0;return /arkose/i.test(lieu)?5:/bloc\s*district/i.test(lieu)?3:0;};
+const setSub=(lieu,n)=>{const g=load('coach:gsub')||{};g[lieu]=n;save('coach:gsub',g);};
+const RESS=['Plus facile','Juste','Plus dur'];
 const gradeList=lieu=>{const sys=gradeOf(lieu);return sys===GDEF?Array.from({length:maxOf(lieu)},(_,i)=>'Niveau '+(i+1)):GRADES[sys];};
 const SALLE=GRADES[GDEF];
 const CAUSES=['Prise trop petite','Pied qui saute','Mouvement pas lu','Tension du corps','Mobilité','Coordination ou jeté','Fatigue','Plus assez de force pour enchaîner','Prise ratée (précision)','Mauvaise méthode','Peur, engagement','Peau','Tête'];
@@ -482,7 +485,7 @@ function viewAccueil(){const td=iso(new Date()),S=dayState(td),p=(S.p||[]).filte
 // ---------- discussion ----------
 let chatDraft=localStorage.getItem('coach:chatdraft')||'',pendingQ=[];
 function feedHtml(){const seen=new Set();
-  const rets=(cache.retours||[]).concat(cache.msgs||[]).filter(isRet).filter(m=>{const k=m.day+'|'+m.at+'|'+m.text;if(seen.has(k))return false;seen.add(k);return true;})
+  const rets=(cache.retours||[]).concat(cache.msgs||[]).filter(m=>String(m.text||'').trim()&&!/erreur/i.test(m.type||'')).filter(m=>{const k=m.day+'|'+m.at+'|'+m.text;if(seen.has(k))return false;seen.add(k);return true;})
     .map(m=>({at:m.at||'',from:'Coach',text:m.text,ret:m}));
   const rows=(cache.chat||[]).concat(rets).sort((a,b)=>String(a.at).slice(0,16)<String(b.at).slice(0,16)?-1:String(a.at).slice(0,16)>String(b.at).slice(0,16)?1:0);
   const when=a=>a?esc(a.slice(8,10)+'/'+a.slice(5,7)+' '+a.slice(11,16)):'';
@@ -635,9 +638,12 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
     (b.src==='Déjà essayé'?'<select class="refsel" data-i="'+i+'" style="margin-top:8px"><option value="">Choisis le bloc…</option>'+lst.concat(b.ref&&!lst.some(x=>x.row===b.ref)?[{row:b.ref,nom:b.nom,cot:b.cot}]:[]).map(x=>'<option value="'+x.row+'"'+(x.row===b.ref?' selected':'')+'>'+esc(x.nom+(x.cot?' · '+x.cot:''))+'</option>').join('')+'</select>'+(b.ref?'<p class="hint">Essayé '+esc(b.refSeances||1)+' séance'+((b.refSeances||1)>1?'s':'')+' avant, depuis le '+esc(nice(b.refDate))+'.</p>':''):
     '<input type="text" data-f="'+P+'nom" value="'+esc(b.nom||'')+'" placeholder="Nom du bloc (ex. bleu du bas)" style="margin-top:8px">')+
     (b.pl==='Salle'?'<label class="l">Type de cotation de '+esc(curLieu())+'</label><select class="gradesel">'+Object.keys(GRADES).map(k=>'<option'+(k===gradeOf(curLieu())?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>'+
-      (gradeOf(curLieu())===GDEF?'<label class="l">Niveaux de 1 à</label><select class="gmaxsel">'+Array.from({length:16},(_,k)=>k+5).map(n=>'<option'+(n===maxOf(curLieu())?' selected':'')+'>'+n+'</option>').join('')+'</select>':''):'')+
+      (gradeOf(curLieu())===GDEF?'<label class="l">Niveaux de 1 à</label><select class="gmaxsel">'+Array.from({length:16},(_,k)=>k+5).map(n=>'<option'+(n===maxOf(curLieu())?' selected':'')+'>'+n+'</option>').join('')+'</select>':'')+
+      '<label class="l">Sous-niveaux dans chaque niveau</label><select class="gsubsel">'+[0,2,3,4,5].map(n=>'<option value="'+n+'"'+(n===subOf(curLieu())?' selected':'')+'>'+(n?n:'Aucun')+'</option>').join('')+'</select>':'')+
     '<label class="l">Cotation</label>'+chips('seance.blocs.'+i+'.cot',cot,b.cot)+
+    (b.pl==='Salle'&&subOf(curLieu())?'<label class="l">Sous-niveau <span class="hint">(1 = le plus facile)</span></label>'+chips(P+'sub',Array.from({length:subOf(curLieu())},(_,k)=>String(k+1)),b.sub):'')+
     (b.cot==='Autre'&&cot.includes('Autre')?'<input type="text" data-f="seance.blocs.'+i+'.cotAutre" value="'+esc(b.cotAutre||'')+'" placeholder="Couleur ou cotation (ex. rose, gris)" style="margin-top:8px">':'')+
+    '<label class="l">Pour sa cotation, il était</label>'+chips(P+'ress',RESS,b.ress)+
     '<label class="l">Style</label>'+mchips(P+'styles',STYLES,b.styles)+
     '<label class="l">Essais</label><div class="row g"><button type="button" class="chip" data-flash="'+i+'" aria-pressed="'+isFlash(b)+'">⚡ Flash</button>'+(isFlash(b)?'':numIn('seance.blocs.'+i+'.ess',b.ess,1,'1'))+'</div>'+
     '<label class="l">Enchaîné ?</label>'+chips('seance.blocs.'+i+'.ok',['Oui','Non'],b.ok)+
@@ -873,8 +879,9 @@ document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capO
 document.addEventListener('change',async e=>{if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('bdsel')){const x=D.seance.blocs[Number(e.target.dataset.i)];if(x){const v=e.target.value;if(v==='Autre'){x.bdAutreOn=true;x.pl=String(x.bdAutre||'').trim()||'Autre board';}else{x.bdAutreOn=false;x.pl=v;}x.lastBoard=x.pl;persist();render();}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
-    if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(x.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=x.cot;bl.cot='Autre';}}else{delete bl.ref;}
+    if(x){Object.assign(bl,{ref:x.row,refDate:x.date,refSeances:Number(x.seances)||1,nom:x.nom,cot:x.cot,styles:x.styles?x.styles.split(', ').filter(Boolean):[]});{const m=/^(.*) \((\d)\/\d\)$/.exec(String(x.cot||''));if(m){bl.cot=m[1];bl.sub=m[2];}else delete bl.sub;}if(bl.pl==='Salle'&&!gradeList(curLieu()).includes(bl.cot)&&gradeList(curLieu()).includes('Autre')){bl.cotAutre=bl.cot;bl.cot='Autre';}}else{delete bl.ref;}
     persist();render();return;}
+  if(e.target.classList?.contains('gsubsel')){setSub(curLieu(),Number(e.target.value)||0);render();return;}
   if(e.target.classList?.contains('gmaxsel')){setMax(curLieu(),Number(e.target.value));render();return;}if(e.target.classList?.contains('gradesel')){setGrade(curLieu(),e.target.value);render();return;}const k=e.target.dataset?.file;if(!k)return;
   for(const f of e.target.files){try{images[k].push(await shrink(f));}catch(err){say("Image illisible : "+f.name,'err')}}
   render();});
@@ -937,7 +944,7 @@ function viewRetours(){const l=retList();
 async function loadRetours(){if(!navigator.onLine||!ready())return;try{const r=await api({action:'retours'});if(r.ok&&Array.isArray(r.retours)){cache.retours=r.retours;save('coach:plans',cache);if(tab==='retours'||tab==='seance')render();}}catch(e){}}
 function blocSum(b){return [cotOf(b),b.ok==='Oui'?(isFlash(b)?'⚡ flash':'enchaîné'):b.ok==='Non'?'pas enchaîné':''].filter(Boolean).join(' · ');}
 function blocHd(b,i){const sum=blocSum(b);return '<b>'+esc((b.nom||'').trim()||'Bloc '+(i+1))+'</b><span class="hint">'+(sum?' '+esc(sum):'')+'</span>';}
-function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(isFlash(b)?'flash':b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ref?', déjà essayé avant':'');}
+function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):'')+' ('+(b.pl||'lieu non précisé')+') : '+(isFlash(b)?'flash':b.ess!==''&&b.ess!=null?b.ess+' essai'+(b.ess>1?'s':''):'essais non précisés')+', '+(b.ok==='Oui'?'enchaîné':b.ok==='Non'?'pas enchaîné'+(b.mvt?', chute : '+b.mvt:'')+(b.cause?' ('+b.cause+')':'')+(b.dec?', en décomposition, il manque '+(Number(b.manque)||0)+' mouvement(s)':''):'enchaîné ?')+((b.styles||[]).length?', style : '+b.styles.join(', ').toLowerCase():'')+(b.ress?', ressenti '+b.ress.toLowerCase()+' que sa cotation':'')+(b.ref?', déjà essayé avant':'');}
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
   f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
@@ -985,7 +992,7 @@ async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=p
   const items=[{tab:'Logbook',row:prev.logRow||null,guardCol:11,formula:{col:13,text:'=IF(OR(E#="",F#=""),"",E#*F#)'},
     values:[day,s.type||p?.type||'Bloc',txt(lieu),txt(D_.trim()),duree==null?'':duree,s.effort==null?'':Number(s.effort),m.forme??'',m.sommeil??'',txt(I),txt(s.perf||bestGuess()||'Non précisée'),txt(K),suivie]}];
   s.blocs.forEach((b,i)=>items.push({tab:'Chutes',row:(prev.chutesRows||[])[i]||null,guardCol:11,
-    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(cotOf(b)||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.',txt((b.styles||[]).join(', ')),txt(b.ok==='Non'&&b.dec?'Oui, il manque '+(Number(b.manque)||0)+' mouvement'+((Number(b.manque)||0)>1?'s':''):'')]}));
+    values:[day,txt(b.pl||''),txt(b.nom||'Sans nom'),txt(cotOf(b)||'Non donnée'),b.ess===''||b.ess==null?'Non précisé':Number(b.ess),b.ok||'Non précisé',txt(b.ok==='Oui'?'':(b.mvt||'Non précisé')),txt(b.ok==='Oui'?'':(b.cause||'Non précisée')),txt(b.main||''),maxGene(s.gene),'Saisi via l\'appli le '+stamp+'.'+(b.ress?' Ressenti : '+b.ress.toLowerCase()+' que sa cotation.':''),txt((b.styles||[]).join(', ')),txt(b.ok==='Non'&&b.dec?'Oui, il manque '+(Number(b.manque)||0)+' mouvement'+((Number(b.manque)||0)>1?'s':''):'')]}));
   gl.forEach((x,i)=>items.push({tab:'Exercices',row:(prev.exRows||[])[i]||null,guardCol:9,
     values:[day,txt(x.ex),txt(x.v||''),x.kg===''?'':Number(x.kg),x.s===''?'':Number(x.s),txt(String(x.r||'')),'','','Saisi via l\'appli le '+stamp+'.']}));
   const nEx=gl.length,listIdx=[];const note='Saisi via l\'appli le '+stamp+'.';
