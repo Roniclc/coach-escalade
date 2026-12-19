@@ -3,6 +3,9 @@
 Ce journal démarre avec la documentation commune aux assistants IA. Il ne reconstitue pas les anciens commits ; consulter l'historique Git pour les changements antérieurs.
 
 ## Non publié
+### Séance
+- Grimpe regroupe Échauffement et Blocs dans deux cartes repliables ; Autre devient Compléments. Bilan inclut la gêne, le retour du coach et les captures. Les données existantes sont conservées.
+- Blocs d’entraînement lançables dans Échauffement ou Compléments, avec enregistrement distinct dans le descriptif existant ; validation adaptée, format API inchangé et cache PWA v57.
 ### Entraînements
 - Noms d’exercices libres, catégories avec Autre personnalisable, passage automatique ou manuel par étape et pour les repos inter-tours ; durée facultative en manuel.
 - Conservation des blocs locaux réutilisables dans Séance → Autre et des comportements historiques ; format API inchangé, cache PWA v56.
