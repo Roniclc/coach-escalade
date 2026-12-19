@@ -749,7 +749,7 @@ function missingSeance(){const s=D.seance,out=[];
 function missingStep(){const s=D.seance,k=new Set();
   if(dureeOf()==null||s.effort==null||s.effort==='')k.add('bilan');
   if(!s.noGene&&FINGERS.some(([f])=>s.gene[f]==null||s.gene[f]===''))k.add('bilan');
-  if(s.blocs.some(b=>!b.cot||!b.ok||(b.ok==='Non'&&!b.cause))){k.add('blocs');capOpen.grimpeBlocs=true;}
+  if(s.blocs.some(b=>!b.cot||!b.ok||(b.ok==='Non'&&!b.cause))){k.add('blocs');capOpen.grimpeBlocs=true;capOpen.echx=true;}
   return wizSteps().findIndex(([x])=>k.has(x));}
 const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const numIn=(key,val,step=1,ph='')=>'<div class="num"><button type="button" data-dec="'+key+'" data-step="'+step+'" aria-label="moins">−</button><input type="number" inputmode="decimal" data-f="'+key+'" value="'+esc(val??'')+'" placeholder="'+esc(ph)+'"><button type="button" data-inc="'+key+'" data-step="'+step+'" aria-label="plus">+</button></div>';
@@ -934,6 +934,7 @@ function planGrimpeGoals(st){
   }).filter(c=>c&&!c.optional);
 }
 function planGrimpeEligible(b,g){
+  if(typeof b.warmup==='boolean'&&b.warmup!==g.warm)return false;
   if(!b.cot||b.cot==='Autre'&&!String(b.cotAutre||'').trim()||!['Oui','Non'].includes(b.ok))return false;
   if(g.warm&&b.ok!=='Oui')return false;
   if(g.styles.some(s=>!(b.styles||[]).includes(s)))return false;
@@ -952,7 +953,7 @@ function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
   // Appariement global maximum : priorité aux critères précis, chaque bloc ne compte qu'une fois.
   const used=new Map();
   function assign(s,visited){
-    const candidates=rows.filter(({b})=>planGrimpeEligible(b,slots[s].g));
+    const candidates=rows.filter(({b})=>planGrimpeEligible(b,slots[s].g)).sort((a,b)=>Number(typeof b.b.warmup==='boolean')-Number(typeof a.b.warmup==='boolean')||a.i-b.i);
     for(const {i} of candidates){if(!visited.has(i)&&!used.has(i)){visited.add(i);used.set(i,s);return true;}}
     for(const {i} of candidates){if(visited.has(i))continue;visited.add(i);if(assign(used.get(i),visited)){used.set(i,s);return true;}}
     return false;
@@ -979,14 +980,14 @@ function planGrimpeFollow(){
   return '<section class="card" id="grimpe-follow"><details class="capd" data-capd="grimpe-follow"'+(capOpen['grimpe-follow']?' open':'')+'><summary><h3>Suivi du programme</h3></summary>'+
     es.map(e=>'<div class="step"><div class="row g"><b style="flex:1">'+esc(e.st.n+'. '+e.st.title)+'</b><span class="hint" data-grimpe-match="'+e.i+'">'+esc(planGrimpeLabel(e))+'</span></div></div>').join('')+
     (a.unmatched.length?'<p class="hint">'+a.unmatched.length+' bloc'+(a.unmatched.length>1?'s':'')+' sans correspondance automatique (libres ou critères non renseignés).</p>':'')+
-    '<p class="hint">Comparaison indicative des blocs saisis. L’ordre réel et les autres consignes ne sont pas vérifiés.</p></details></section>';
+    '<p class="hint">Comparaison des blocs de chaque section. Les anciens blocs sans phase restent comparés globalement. Les autres consignes ne sont pas vérifiées.</p></details></section>';
 }
 function planGrimpeRefresh(){const el=$('grimpe-follow');if(el){const html=planGrimpeFollow();if(html)el.outerHTML=html;}}
 function planGrimpeReport(st,i){
   const e=planGrimpeEntry(st,i);if(!e)return '';
   return st.n+'. '+st.title+' : comparaison indicative, '+planGrimpeLabel(e)+
     (e.groups.length?' ; correspondances : '+e.groups.map(g=>g.source+' ['+g.indices.length+'/'+g.n+(g.indices.length?' : '+g.indices.map(k=>{const b=D.seance.blocs[k];return (b.nom||'Bloc '+(k+1))+(b.cot?' '+b.cot:'');}).join(' / '):'')+']').join(' ; '):'')+
-    ' ; ordre réel et consignes non mesurables non vérifiés';
+    ' ; phase renseignée utilisée quand disponible, anciens blocs sans phase comparés globalement ; ordre réel et consignes non mesurables non vérifiés';
 }
 
 function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
@@ -1046,28 +1047,7 @@ function planAdvance(x,early=false){const run=CR.planRun;if(!run||day!==run.day|
   if(x.k==='Effort'){const p=planExercises(st)[x.planJ];if(p&&planChanged(p,row))row.timedDiff=true;
     (row.chrono??=[]).push('Série '+x.planSet+'/'+x.planCount+(x.reps?' · '+x.reps+' rép. confirmées':'')+(x.d?' · '+elapsed+(elapsed!==x.d?'/'+x.d:'')+' s':'')+(x.kg!==''&&x.kg!=null?' · '+x.kg+' kg':''));
     row.doneSets=x.planSet;row.choice=x.planSet===x.planCount?'Fait':'Modifié';}planSync(st);persist();}
-function viewSeance(){const s=D.seance,p=curPlan();let h='';
-  const typ=s.type||p?.type||'Bloc';
-  h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
-  '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
-  (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
-  '</section>';
-  if(p&&p.cont){const parsed=splitSteps(p.cont),pre=parsed.steps.length?parsed.pre:'',steps=coachSteps(p);
-    h+='\x01prevu\x02<section class="card"><h3>Ce qui est prévu</h3><p class="hint">Programme original du coach. Renseigne le réalisé dans Grimpe et Compléments.</p>'+
-    steps.map(st=>'<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details></div>').join('')+
-    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
-  }
-  const g=s.gain;
-  h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+'<section class="card"><details class="capd" data-capd="echx-personal"'+(capOpen['echx-personal']?' open':'')+'><summary>Entraînement personnel d’échauffement</summary>'+chrBlock('echx')+'</details></section>'+
-  '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
-  '<label class="l">Durée</label><div class="row g">'+numIn('seance.mobMin',s.mobMin,5,'0')+'<span class="hint">min</span></div>'+
-  '<input type="text" data-f="seance.mobNote" value="'+esc(s.mobNote||'')+'" placeholder="Détail (facultatif)" style="margin-top:8px"></section>'+
-  '<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
-  [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
-  '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
-  '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
-  h+='\x01blocs\x02'+planGrimpeProgram()+'<section class="card"><details class="capd" data-capd="grimpeBlocs"'+(capOpen.grimpeBlocs!==false?' open':'')+'><summary><h3>Blocs et problèmes'+(s.blocs.length?' <span class="psub">· '+s.blocs.length+'</span>':'')+'</h3></summary>'+
-  s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):/^Moonboard/.test(b.pl||'')?MOON:BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
+function blocEditor(b,i){const cot=(b.pl==='Salle')?gradeList(curLieu()):/^Moonboard/.test(b.pl||'')?MOON:BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
     placeBlock(b,i)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
     (b.src==='Déjà essayé'?'<select class="refsel" data-i="'+i+'" style="margin-top:8px"><option value="">Choisis le bloc…</option>'+lst.concat(b.ref&&!lst.some(x=>x.row===b.ref)?[{row:b.ref,nom:b.nom,cot:b.cot}]:[]).map(x=>'<option value="'+x.row+'"'+(x.row===b.ref?' selected':'')+'>'+esc(x.nom+(x.cot?' · '+x.cot:''))+'</option>').join('')+'</select>'+(b.ref?'<p class="hint">Essayé '+esc(b.refSeances||1)+' séance'+((b.refSeances||1)>1?'s':'')+' avant, depuis le '+esc(nice(b.refDate))+'.</p>':''):
@@ -1088,9 +1068,42 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
       '<div style="margin-top:10px">'+chips(P+'dec',['Décomposer'],b.dec)+'</div>'+
       (b.dec?'<label class="l">Mouvements qui manquent <span class="hint">(0 = tous faits séparément)</span></label>'+numIn(P+'manque',b.manque,1,'0'):'')+
       '<p class="hint">'+(b.ref?'Il reste dans tes blocs en cours.':'Il sera ajouté à tes blocs en cours.')+'</p>':'')+
-    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'<button type="button" class="bfb" data-bf="'+i+'">− Replier ce bloc</button></div></div>'}).join('')+
-  '<button type="button" class="add" id="addb">+ Ajouter un bloc</button>'+
-'</details></section>'+planGrimpeFollow()+timerBlock();
+    (b.ok==='Oui'&&b.ref?'<div style="margin-top:8px">'+chips(P+'garder',['Le garder dans la liste'],b.garder)+'</div><p class="hint">'+(b.garder?'Il reste dans tes blocs en cours.':'Il sera retiré de tes blocs en cours.')+'</p>':'')+'<button type="button" class="bfb" data-bf="'+i+'">− Replier ce bloc</button></div></div>'}
+// Une seule liste persistée et les mêmes indices : seul le bouton d'ajout détermine la phase.
+function grimpeBlocSection(s,warm){
+  const rows=s.blocs.map((b,i)=>({b,i})).filter(({b})=>warm?b.warmup===true:b.warmup!==true);
+  const key=warm?'echx':'grimpeBlocs',title=warm?'Échauffement':'Blocs et problèmes';
+  return '<section class="card"><details class="capd" data-capd="'+key+'"'+(capOpen[key]!==false?' open':'')+'><summary><h3>'+title+(rows.length?' <span class="psub">· '+rows.length+'</span>':'')+'</h3></summary>'+
+    (!warm&&rows.some(({b})=>typeof b.warmup!=='boolean')?'<p class="hint">Les anciens blocs sans phase renseignée restent dans cette liste. Leur comparaison reste globale.</p>':'')+
+    rows.map(({b,i})=>blocEditor(b,i)).join('')+
+    '<button type="button" class="add" id="'+(warm?'addwarmb':'addb')+'">+ Ajouter un bloc</button></details></section>';
+}
+function grimpeAddBloc(warm){
+  D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°',warmup:warm});
+  capOpen[warm?'echx':'grimpeBlocs']=true;persist();render();
+}
+
+function viewSeance(){const s=D.seance,p=curPlan();let h='';
+  const typ=s.type||p?.type||'Bloc';
+  h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
+  '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
+  (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
+  '</section>';
+  if(p&&p.cont){const parsed=splitSteps(p.cont),pre=parsed.steps.length?parsed.pre:'',steps=coachSteps(p);
+    h+='\x01prevu\x02<section class="card"><h3>Ce qui est prévu</h3><p class="hint">Programme original du coach. Renseigne le réalisé dans Grimpe et Compléments.</p>'+
+    steps.map(st=>'<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details></div>').join('')+
+    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
+  }
+  const g=s.gain;
+  h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+'<section class="card"><details class="capd" data-capd="echx-personal"'+(capOpen['echx-personal']?' open':'')+'><summary>Entraînement personnel d’échauffement</summary>'+chrBlock('echx')+'</details></section>'+
+  '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
+  '<label class="l">Durée</label><div class="row g">'+numIn('seance.mobMin',s.mobMin,5,'0')+'<span class="hint">min</span></div>'+
+  '<input type="text" data-f="seance.mobNote" value="'+esc(s.mobNote||'')+'" placeholder="Détail (facultatif)" style="margin-top:8px"></section>'+
+  '<section class="card"><h3>Gainage, pompes, bloc à soulever</h3><p class="hint">Laisse vide ce que tu n\'as pas fait.</p>'+
+  [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
+  '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
+  '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
+  h+='\x01blocs\x02'+planGrimpeProgram()+grimpeBlocSection(s,true)+grimpeBlocSection(s,false)+planGrimpeFollow()+timerBlock();
   const ad=autoDuree();
   h+='\x01bilan\x02'+'<section class="card"><h3>Bilan</h3>'+
   '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
@@ -1304,7 +1317,7 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.bf){const i=Number(b.dataset.bf),x=D.seance.blocs[i];if(x){const low=b.classList.contains('bfb');x.fold=!x.fold;persist();render();if(low){const t=document.querySelector('.bft[data-bf="'+i+'"]');t&&t.closest('.bloc').scrollIntoView({block:'center',behavior:'smooth'});}}return;}
   if(b.dataset.plk){const x=D.seance.blocs[Number(b.dataset.plk)];if(x){const v=b.dataset.v;if(v==='Board'){if(bKind(x)!=='Board')x.pl=x.lastBoard||BLIST[0];}else{if(bKind(x)==='Board')x.lastBoard=x.pl;x.pl=v;}persist();render();}return;}
   if(b.dataset.flash){const x=D.seance.blocs[Number(b.dataset.flash)];if(x){if(isFlash(x)){x.flash=false;x.ess='';}else{x.flash=true;x.ess=1;x.ok='Oui';}persist();render();}return;}
-  if(b.id==='addb'){D.seance.blocs.forEach(x=>x.fold=true);D.seance.blocs.push({pl:'Moonboard 2024 à 40°'});persist();render();return;}
+  if(b.id==='addwarmb'||b.id==='addb'){grimpeAddBloc(b.id==='addwarmb');return;}
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();if(tab==='retours')loadRetours();if(tab==='accueil'&&navigator.onLine)refreshPlans();return;}
   if(b.dataset.home){const t=iso(new Date());if(day!==t){day=t;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};prefillMatin();}const v=b.dataset.home;$('drawer').hidden=true;tab=v;say('');if(v==='profil')loadProfil();render();animate('in');window.scrollTo(0,0);if(v==='semaine')loadRange();restoreDay();return;}
@@ -1588,7 +1601,7 @@ async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=p
   const D_=(p?'Séance prévue : '+p.obj+' ('+(p.duree||'?')+' min, '+(p.rpe||'?')+'/10). ':'Séance hors planning. ')+
     (stTxt?'Réalisée (appli) : '+stTxt+'. ':'')+
     (gl.length?'Complément : '+gl.map(x=>x.ex+' '+(x.kg?x.kg+' kg ':'')+(x.s?x.s+' x ':'')+x.r+(x.v?' ('+x.v+')':'')).join(', ')+'. ':'')+
-    (s.blocs.length?'Blocs : '+s.blocs.map(blocTxt).join(' ; ')+'. ':'')+
+    (s.blocs.length?'Blocs : '+s.blocs.map(b=>(b.warmup===true?'[Échauffement] ':b.warmup===false?'[Après échauffement] ':'')+blocTxt(b)).join(' ; ')+'. ':'')+
     (echaufVal()?'Échauffement : '+echaufVal().toLowerCase()+'. ':'')+(echxTxt(s)?'Échauffement fait : '+echxTxt(s)+'. ':'')+(mobTxt(s)?'Mobilité : '+mobTxt(s)+'. ':'')+(s.arrivee?'Sur place de '+s.arrivee+(s.depart?' à '+s.depart:'')+'.':'');
   const allDone=steps.length&&steps.every((st,i)=>planBlockStatus(st,i)==='Fait');
   const suivie=!p?'Hors plan':allDone?'Oui':'Adaptée';
