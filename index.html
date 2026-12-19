@@ -1007,14 +1007,15 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
   if(b.dataset.cr){crCmd(b.dataset.cr);return;}
-  if(b.dataset.chr||['chrsel','chrpick','chrex','chrdup','chrrm','chrup','chrun'].some(k=>b.dataset[k]!=null)){chrCmd(b);return;}
+  if(b.dataset.chr||['chrsel','chrpick','chrdup','chrrm','chrup','chrun'].some(k=>b.dataset[k]!=null)){chrCmd(b);return;}
   if(b.dataset.k==='chrsilent'){localStorage.setItem('coach:chrsilent',chrSilent()?'0':'1');render();return;}
   if(b.dataset.k){const k=b.dataset.k;let v=b.dataset.v;if(/^\d+(\.\d+)?$/.test(v)&&!k.endsWith('.cot'))v=Number(v);
     if(k==='matin.repos'){D.matin.repos=!D.matin.repos;persist();render();return;}
     if(k==='seance.noGene'){const on=!D.seance.noGene;D.seance.noGene=on;if(on)FINGERS.forEach(([f])=>{D.seance.gene[f]=0;});persist();render();return;}
     if(/^seance\.gene\./.test(k))D.seance.noGene=false;
     if(/\.src$/.test(k)&&v==='Nouveau'){const bl=getP(k.slice(0,-4));if(bl){delete bl.ref;delete bl.refDate;delete bl.refSeances;}}
-    setP(k,String(getP(k))===String(v)?null:v);render();return;}
+    // Les catégories et modes d’entraînement sont des choix exclusifs, jamais désélectionnés.
+    setP(k,/^chr\..*\.(cat|mode|reposTMode)$/.test(k)?v:String(getP(k))===String(v)?null:v);render();return;}
   if(b.dataset.inc||b.dataset.dec){const k=b.dataset.inc||b.dataset.dec,st=Number(b.dataset.step);const bk=/\.blocs\.\d+\.ess$/.test(k);const cur=Number(getP(k))||0;setP(k,Math.max(bk?1:0,Math.round((cur+(b.dataset.inc?st:-st))*10)/10));render();return;}
   if(b.dataset.del){D.seance.blocs.splice(Number(b.dataset.del),1);persist();render();return;}
   if(b.dataset.clr){images[b.dataset.clr]=[];readings[b.dataset.clr]='';render();return;}
@@ -1094,22 +1095,33 @@ function tmCmd(c){
   render();}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TM.end)tmTick();});
 // Entraînements : blocs d'exercices écrits par l'utilisateur (menu Plus, gardés sur le téléphone), choisis et lancés dans l'étape Autre
-const EXN=['Suspension','Tractions','Pompes','Gainage','Relevés de jambes'];
+const CHR_CATS=['Échauffement','Doigts','Renforcement','Mobilité','Gainage','Escalade','Récupération','Autre'];
+const CHR_MODES=['Automatique','Manuel'];
+const chrCat=st=>CHR_CATS.includes(st.cat)?st.cat:st.ex==='Suspension'?'Doigts':['Tractions','Pompes'].includes(st.ex)?'Renforcement':['Gainage','Relevés de jambes'].includes(st.ex)?'Gainage':'Autre';
+const chrCatLbl=st=>chrCat(st)==='Autre'?(String(st.catAutre||'').trim()||'Autre'):chrCat(st);
 const CHR_DEF=()=>[{nom:'Suspensions une main',tours:5,reposT:60,steps:[{k:'Effort',ex:'Suspension',m:'Durée',d:10,main:'Droite',kg:'',note:''},{k:'Repos',d:5},{k:'Effort',ex:'Suspension',m:'Durée',d:10,main:'Gauche',kg:'',note:''},{k:'Repos',d:20}]},
   {nom:'Pompes et tractions',tours:3,reposT:0,steps:[{k:'Effort',ex:'Tractions',m:'Répétitions',reps:6,d:'',main:'Deux mains',kg:'',note:''},{k:'Repos',d:60},{k:'Effort',ex:'Pompes',m:'Répétitions',reps:15,d:'',main:'Deux mains',kg:'',note:''},{k:'Repos',d:90}]}];
-const CHRR={chr:load('coach:chronos')||CHR_DEF()};let chrSel=Math.min(Number(load('coach:chrsel'))||0,CHRR.chr.length-1),chrDel=false,chrPick=null;
+// Les anciennes répétitions étaient toujours sans décompte, même si une durée cachée existait.
+const chrNormalize=r=>({...r,steps:r.steps.map(st=>({...st,...(st.k!=='Repos'?{cat:chrCat(st)}:{}),...(!st.mode?{mode:st.k!=='Repos'&&st.m==='Répétitions'?'Manuel':'Automatique',...(st.k!=='Repos'&&st.m==='Répétitions'?{d:''}:{})}:{})}))});
+const CHRR={chr:(load('coach:chronos')||CHR_DEF()).map(chrNormalize)};let chrSel=Math.max(0,Math.min(Number(load('coach:chrsel'))||0,CHRR.chr.length-1)),chrDel=false,chrPick=null;
 const saveChr=()=>save('coach:chronos',CHRR.chr);
 const chrSilent=()=>localStorage.getItem('coach:chrsilent')==='1';
 const sec2=x=>{x=Math.round(x);return x<60?x+' s':Math.floor(x/60)+' min'+(x%60?' '+String(x%60).padStart(2,'0'):'');};
 const kgTxt=kg=>kg===''||kg==null?'':(Number(kg)>0?'+':'')+kg+' kg';
 const isReps=st=>st.k!=='Repos'&&st.m==='Répétitions';
-const stLbl=st=>st.k==='Repos'?'Repos':(String(st.ex||'').trim()||'Suspension')+(st.main&&st.main!=='Deux mains'?' main '+st.main.toLowerCase():'');
-const stQty=st=>isReps(st)?(Number(st.reps)||0)+' rép.':(Number(st.d)||0)+' s';
+const stLbl=st=>st.k==='Repos'?'Repos':(String(st.ex||'').trim()||'Exercice')+(st.main&&st.main!=='Deux mains'?' main '+st.main.toLowerCase():'');
+const stMode=st=>st.mode==='Manuel'||(!st.mode&&isReps(st))?'Manuel':'Automatique';
+const stDuration=st=>!st.mode&&isReps(st)?0:Math.max(0,Number(st.d)||0);
+const stManual=st=>stMode(st)==='Manuel';
+const stQty=st=>[isReps(st)?(Number(st.reps)||0)+' rép.':'',stDuration(st)?stDuration(st)+' s':''].filter(Boolean).join(' · ')||'Sans durée';
+const stSummary=st=>stLbl(st)+' '+stQty(st)+(stManual(st)?' (manuel)':'');
+const chrRest=r=>({k:'Repos',mode:r.reposTMode==='Manuel'?'Manuel':'Automatique',d:Math.max(0,Number(r.reposT)||0)});
+const chrValid=st=>(!isReps(st)||Number(st.reps)>0)&&(stManual(st)||stDuration(st)>0);
 function chrSeq(r){const out=[];const n=Math.max(1,Number(r.tours)||1);
-  for(let t=1;t<=n;t++){r.steps.forEach((st,i)=>{if(isReps(st)?Number(st.reps)>0:Number(st.d)>0)out.push({...st,k:st.k||'Effort',d:isReps(st)?0:Number(st.d),tour:t,i});});if(t<n&&Number(r.reposT)>0)out.push({k:'Repos',d:Number(r.reposT),tour:t,i:-1});}
+  for(let t=1;t<=n;t++){r.steps.forEach((st,i)=>{if(chrValid(st))out.push({...st,k:st.k||'Effort',mode:stMode(st),d:stDuration(st),tour:t,i});});const rest=chrRest(r);if(t<n&&(rest.d>0||stManual(rest)))out.push({...rest,tour:t,i:-1});}
   return out;}
 const chrTotal=r=>chrSeq(r).reduce((a,x)=>a+x.d,0);
-function chrDesc(r){return r.steps.map(st=>stLbl(st)+' '+stQty(st)+(st.k!=='Repos'&&kgTxt(st.kg)?' '+kgTxt(st.kg):'')+(st.k!=='Repos'&&String(st.note||'').trim()?' ('+st.note.trim()+')':'')).join(', ')+(Number(r.tours)>1?' ; '+r.tours+' tours'+(Number(r.reposT)>0?', '+r.reposT+' s entre les tours':''):'');}
+function chrDesc(r){const rest=chrRest(r);return r.steps.map(st=>(st.k==='Repos'?'':'['+chrCatLbl(st)+'] ')+stSummary(st)+(st.k!=='Repos'&&kgTxt(st.kg)?' '+kgTxt(st.kg):'')+(st.k!=='Repos'&&String(st.note||'').trim()?' ('+st.note.trim()+')':'')).join(', ')+(Number(r.tours)>1?' ; '+r.tours+' tours'+(rest.d||stManual(rest)?', '+stSummary(rest)+' entre les tours':''):'');}
 const chrNoted=()=>D.seance.chr||[];
 // Écran du menu Plus : créer et modifier les blocs
 function viewEntrain(){const L=CHRR.chr,r=L[chrSel],P='chr.'+chrSel+'.';
@@ -1120,17 +1132,23 @@ function viewEntrain(){const L=CHRR.chr,r=L[chrSel],P='chr.'+chrSel+'.';
     r.steps.map((st,j)=>{const Q=P+'steps.'+j+'.',rep=st.k==='Repos',rp=isReps(st);return '<div class="bloc chst'+(rep?' rep':'')+'"><div class="hd"><b>'+(j+1)+'. '+esc(stLbl(st))+' <span class="hint">'+esc(stQty(st))+'</span></b><span class="row g">'+
       (j?'<button type="button" class="x" data-chrup="'+j+'" aria-label="Monter">↑</button>':'')+'<button type="button" class="x" data-chrdup="'+j+'">Copier</button><button type="button" class="x" data-chrrm="'+j+'">Retirer</button></span></div>'+
       chips(Q+'k',['Effort','Repos'],st.k||'Effort')+
-      (rep?'':'<label class="l">Exercice</label><div class="chips">'+EXN.map(x=>'<button type="button" class="chip" data-chrex="'+j+'" data-v="'+esc(x)+'" aria-pressed="'+((st.ex||'Suspension')===x)+'">'+esc(x)+'</button>').join('')+'</div>'+
-        '<input type="text" data-f="'+Q+'ex" value="'+esc(st.ex||'')+'" placeholder="Ou un autre exercice" style="margin-top:8px">'+
+      (rep?'':'<label class="l">Catégorie</label>'+chips(Q+'cat',CHR_CATS,chrCat(st))+
+        (chrCat(st)==='Autre'?'<input type="text" data-f="'+Q+'catAutre" value="'+esc(st.catAutre||'')+'" placeholder="Nom de la catégorie" style="margin-top:8px">':'')+
+        '<label class="l">Nom de l\'exercice</label>'+
+        '<input type="text" data-f="'+Q+'ex" value="'+esc(st.ex||'')+'" placeholder="Ex. Suspension sur réglette 20 mm">'+
         '<label class="l">Mesure</label>'+chips(Q+'m',['Durée','Répétitions'],st.m||'Durée'))+
-      (rp?'<label class="l">Répétitions</label>'+numIn(Q+'reps',st.reps,1,'10')+'<p class="hint">Pas de décompte : touche Suivant quand c\'est fait.</p>':'<label class="l">Durée <span class="hint">(secondes)</span></label>'+numIn(Q+'d',st.d,5,'10'))+
+      (rp?'<label class="l">Répétitions</label>'+numIn(Q+'reps',st.reps,1,'10'):'')+
+      '<label class="l">Passage à l\'étape suivante</label>'+chips(Q+'mode',CHR_MODES,stMode(st))+
+      '<label class="l">Durée <span class="hint">(secondes'+(stManual(st)?', facultatif':'')+')</span></label>'+numIn(Q+'d',st.d,5,stManual(st)?'Sans durée':'10')+
+      '<p class="hint">'+(stManual(st)?'Touche Suivant quand c\'est fait, même après la fin du temps.':'Passage à la fin du temps, ou au clic sur Suivant.')+'</p>'+
       (rep?'':'<label class="l">Main</label>'+chips(Q+'main',['Deux mains','Droite','Gauche'],st.main||'Deux mains')+
       '<label class="l">Charge <span class="hint">(kg ajoutés, négatif = allègement)</span></label>'+numIn(Q+'kg',st.kg,1,'0')+
       '<input type="text" data-f="'+Q+'note" value="'+esc(st.note||'')+'" placeholder="Détail (ex. réglette 20 mm, prise large)" style="margin-top:8px">')+'</div>';}).join('')+
     '<button type="button" class="add" data-chr="add">+ Ajouter une étape</button>'+
     '<label class="l">Tours <span class="hint">(le bloc entier, répété)</span></label>'+numIn(P+'tours',r.tours,1,'1')+
-    (Number(r.tours)>1?'<label class="l">Repos entre les tours <span class="hint">(secondes)</span></label>'+numIn(P+'reposT',r.reposT,15,'0'):'')+
-    '<p class="hint">Durée chronométrée : '+sec2(chrTotal(r))+(r.steps.some(isReps)?', plus le temps des répétitions':'')+'.</p>'+
+    (Number(r.tours)>1?'<label class="l">Repos entre les tours</label>'+chips(P+'reposTMode',CHR_MODES,stMode(chrRest(r)))+
+      '<label class="l">Durée <span class="hint">(secondes'+(stManual(chrRest(r))?', facultatif':' ; 0 = sans repos')+')</span></label>'+numIn(P+'reposT',r.reposT,15,'0'):'')+
+    '<p class="hint">Durée chronométrée : '+sec2(chrTotal(r))+(chrSeq(r).some(stManual)?' (hors temps supplémentaire des étapes manuelles)':'')+'.</p>'+
     '<button type="button" class="tmb chgo" data-chr="go">▶ Essayer le chrono</button>'+
     '<button type="button" class="x" data-chr="del" style="margin-top:12px">'+(chrDel?'Toucher encore pour supprimer « '+esc(r.nom||'Sans nom')+' »':'Supprimer ce bloc')+'</button></section>';
   return h;}
@@ -1152,19 +1170,27 @@ function crCue(x){if(!x)return crBeep(1175,0.25,0,3);x.k==='Repos'?crBeep(523,0.
 async function crWake(){try{if(navigator.wakeLock&&!document.hidden&&!CR.done)CR.wl=await navigator.wakeLock.request('screen');}catch(e){CR.wl=null;}}
 const crCur=()=>CR.seq[CR.i];
 function crLeft(){return CR.paused?CR.left:(CR.end-Date.now())/1000;}
-function crStart(r,fromSeance){if(!r)return;const seq=chrSeq(r);if(!seq.length){say('Ajoute au moins une étape avec une durée ou des répétitions.','err');return;}
+function crStart(r,fromSeance){if(!r)return;
+  if(r.steps.some(st=>!chrValid(st))){say('Renseigne une durée positive pour chaque étape automatique et un nombre positif pour les répétitions.','err');return;}
+  const seq=chrSeq(r);if(!seq.length){say('Ajoute au moins une étape.','err');return;}
   try{if(navigator.audioSession)navigator.audioSession.type=chrSilent()?'playback':'auto';}catch(e){}
   try{CR.ac=CR.ac||new (window.AudioContext||window.webkitAudioContext)();CR.ac.resume&&CR.ac.resume();}catch(e){}
   Object.assign(CR,{r,fromSeance,seq:[{k:'Prêt',d:5,tour:1,i:-1}].concat(seq),i:0,done:false,efforts:0,paused:false});crGo(0,false);
   clearInterval(CR.iv);CR.iv=setInterval(crTick,100);crWake();}
-function crGo(i,cue=true){CR.lastS=null;if(i>=CR.seq.length){crFinish();return;}CR.i=i;const x=CR.seq[i];CR.t0=Date.now();
+function crGo(i,cue=true){CR.lastS=null;CR.expired=false;if(i>=CR.seq.length){crFinish();return;}CR.i=i;const x=CR.seq[i];CR.t0=Date.now();
   if(CR.paused)CR.left=x.d;else CR.end=Date.now()+x.d*1000;if(cue)crCue(x);crDraw();}
-function crTick(){const x=crCur();if(!x||CR.done)return;
+function crTick(){const x=crCur();if(!x||CR.done||CR.paused)return;
   if(!x.d){const n=$('crt');if(n)n.textContent=mmss((Date.now()-CR.t0)/1000);return;}
-  if(CR.paused)return;let l=crLeft();
-  if(l<=0){let i=CR.i,over=-l;if(x.k==='Effort')CR.efforts++;i++;
-    while(i<CR.seq.length&&CR.seq[i].d&&over>=CR.seq[i].d){over-=CR.seq[i].d;if(CR.seq[i].k==='Effort')CR.efforts++;i++;}
-    if(i>=CR.seq.length){crFinish();return;}CR.i=i;CR.lastS=null;CR.t0=Date.now();CR.end=Date.now()+(CR.seq[i].d-over)*1000;crCue(CR.seq[i]);crDraw();return;}
+  let l=crLeft();
+  if(l<=0){
+    if(stManual(x)){if(!CR.expired){CR.expired=true;crBeep(1175,0.2);crDraw();}return;}
+    let i=CR.i,over=-l;if(x.k==='Effort')CR.efforts++;i++;
+    // Le rattrapage après veille ne franchit jamais une étape manuelle.
+    while(i<CR.seq.length&&!stManual(CR.seq[i])&&CR.seq[i].d&&over>=CR.seq[i].d){over-=CR.seq[i].d;if(CR.seq[i].k==='Effort')CR.efforts++;i++;}
+    if(i>=CR.seq.length){crFinish();return;}
+    if(stManual(CR.seq[i])){crGo(i);return;}
+    CR.i=i;CR.lastS=null;CR.expired=false;CR.t0=Date.now();CR.end=Date.now()+(CR.seq[i].d-over)*1000;crCue(CR.seq[i]);crDraw();return;
+  }
   const s=Math.ceil(l);if(s<=3&&s>=1&&s!==CR.lastS&&x.d>3){CR.lastS=s;crBeep(784,0.12);}
   const n=$('crn');if(n)n.textContent=mmss(l);}
 function crFinish(){clearInterval(CR.iv);CR.iv=0;CR.done=true;crCue(null);try{CR.wl&&CR.wl.release();}catch(e){}CR.wl=null;crDraw();}
@@ -1177,20 +1203,22 @@ function crDraw(){let o=$('crun');if(!o){o=document.createElement('div');o.id='c
   if(CR.done){const per=r.steps.filter(s=>s.k!=='Repos').length||1;
     o.className='rep';o.innerHTML='<div class="crtop"><span>'+esc(r.nom||'')+'</span></div><div class="crmain"><div class="crlbl">Terminé</div><div class="crsub">'+CR.efforts+' effort'+(CR.efforts>1?'s':'')+' sur '+per*nT+'</div></div>'+
     '<div class="crbtns col">'+(CR.fromSeance?'<button type="button" data-cr="note">Noter dans la séance</button><button type="button" data-cr="stop" class="ghost">Fermer sans noter</button>':'<button type="button" data-cr="stop">Fermer</button>')+'</div>';return;}
-  const x=crCur(),nx=CR.seq[CR.i+1],reps=!x.d;
+  const x=crCur(),nx=CR.seq[CR.i+1],untimed=!x.d,reps=isReps(x);
   o.className=x.k==='Repos'?'rep':x.k==='Prêt'?'prep':'eff';
   o.innerHTML='<div class="crtop"><span>'+(x.k==='Prêt'?esc(r.nom||''):'Tour '+x.tour+'/'+nT+(x.i>=0?' · étape '+(x.i+1)+'/'+r.steps.length:' · entre les tours'))+'</span><button type="button" data-cr="stop">Arrêter</button></div>'+
   '<div class="crmain"><div class="crlbl">'+(x.k==='Prêt'?'En place':esc(stLbl(x)))+'</div>'+
-  (reps?'<div class="crn">'+(Number(x.reps)||0)+'</div><div class="crsub">répétitions · <span id="crt">'+mmss((Date.now()-CR.t0)/1000)+'</span></div>':'<div class="crn" id="crn">'+mmss(crLeft())+'</div>')+
-  (x.k==='Effort'?'<div class="crsub">'+esc([kgTxt(x.kg),String(x.note||'').trim()].filter(Boolean).join(' · '))+'</div>':'')+
-  (CR.paused&&!reps?'<div class="crsub">En pause</div>':'')+
-  (nx?'<div class="crnext">Ensuite : '+esc(stLbl(nx)+' '+(nx.d?nx.d+' s':(Number(nx.reps)||0)+' rép.')+(nx.k==='Effort'&&kgTxt(nx.kg)?' · '+kgTxt(nx.kg):''))+'</div>':'<div class="crnext">Dernière étape</div>')+'</div>'+
+  (reps?'<div class="crsub">'+(Number(x.reps)||0)+' répétitions</div>':'')+
+  (untimed?'<div class="crn" id="crt">'+mmss((Date.now()-CR.t0)/1000)+'</div><div class="crsub">Temps écoulé</div>':'<div class="crn" id="crn">'+mmss(crLeft())+'</div>')+
+  (stManual(x)?'<div class="crsub">'+(CR.expired?'Temps terminé — touche Suivant':'Passage manuel')+'</div>':'')+
+  (x.k==='Effort'?'<div class="crsub">'+esc([chrCatLbl(x),kgTxt(x.kg),String(x.note||'').trim()].filter(Boolean).join(' · '))+'</div>':'')+
+  (CR.paused&&!untimed?'<div class="crsub">En pause</div>':'')+
+  (nx?'<div class="crnext">Ensuite : '+esc(stSummary(nx)+(nx.k==='Effort'&&kgTxt(nx.kg)?' · '+kgTxt(nx.kg):''))+'</div>':'<div class="crnext">Dernière étape</div>')+'</div>'+
   '<div class="crbtns"><button type="button" data-cr="prev"'+(CR.i?'':' disabled')+'>‹ Précédent</button>'+
-  (reps?'<button type="button" data-cr="next" class="big">Fait ›</button>':'<button type="button" data-cr="pause" class="big">'+(CR.paused?'Reprendre':'Pause')+'</button><button type="button" data-cr="next">Suivant ›</button>')+'</div>';}
+  (untimed||CR.expired?'<button type="button" data-cr="next" class="big">Suivant ›</button>':'<button type="button" data-cr="pause" class="big">'+(CR.paused?'Reprendre':'Pause')+'</button><button type="button" data-cr="next">Suivant ›</button>')+'</div>';}
 function crCmd(c){if(c==='stop')return crStop();if(c==='note'){chrNote(CR.r,CR.efforts);crStop();say('Noté dans la séance. Il partira avec le compte rendu.','ok');return;}
   if(c==='pause'){if(!CR.paused){CR.left=crLeft();CR.paused=true;try{CR.wl&&CR.wl.release();}catch(e){}CR.wl=null;}else{CR.paused=false;CR.end=Date.now()+CR.left*1000;crWake();}crDraw();return;}
-  if(c==='next'){if(crCur()?.k==='Effort')CR.efforts++;crGo(CR.i+1);return;}
-  if(c==='prev'){if(CR.seq[CR.i-1]?.k==='Effort')CR.efforts=Math.max(0,CR.efforts-1);crGo(Math.max(0,CR.i-1));}}
+  if(c==='next'){if(crCur()?.k==='Effort')CR.efforts++;if(CR.paused){CR.paused=false;crWake();}crGo(CR.i+1);return;}
+  if(c==='prev'){if(CR.seq[CR.i-1]?.k==='Effort')CR.efforts=Math.max(0,CR.efforts-1);if(CR.paused){CR.paused=false;crWake();}crGo(Math.max(0,CR.i-1));}}
 function chrCmd(b){const L=CHRR.chr,d=b.dataset;
   if(d.chrsel!=null){chrSel=Number(d.chrsel);chrDel=false;save('coach:chrsel',chrSel);render();return;}
   if(d.chrpick!=null){chrPick=Number(d.chrpick);render();return;}
@@ -1199,10 +1227,10 @@ function chrCmd(b){const L=CHRR.chr,d=b.dataset;
   if(c==='go'){crStart(r,inSeance);return;}
   if(c==='fait'&&r){chrNote(r,null);render();say('Noté dans la séance.','ok');return;}
   if(c==='edit'){chrSel=chrPick??chrSel;save('coach:chrsel',chrSel);tab='entrain';render();window.scrollTo({top:0});return;}
-  if(c==='new'){L.push({nom:'Nouveau bloc',tours:1,reposT:60,steps:[{k:'Effort',ex:'',m:'Durée',d:10,main:'Deux mains',kg:'',note:''},{k:'Repos',d:20}]});chrSel=L.length-1;save('coach:chrsel',chrSel);}
-  else if(c==='add'&&r){const last=[...r.steps].reverse().find(s=>s.k!=='Repos');r.steps.push(last?{...last}:{k:'Effort',ex:'',m:'Durée',d:10,main:'Deux mains',kg:'',note:''});}
+  if(c==='new'){L.push({nom:'Nouveau bloc',tours:1,reposT:60,steps:[{k:'Effort',cat:'Autre',ex:'',m:'Durée',mode:'Automatique',d:10,main:'Deux mains',kg:'',note:''},{k:'Repos',mode:'Automatique',d:20}]});chrSel=L.length-1;save('coach:chrsel',chrSel);}
+  else if(c==='add'&&r){r.steps.push({k:'Effort',cat:'Autre',ex:'',m:'Durée',mode:'Automatique',d:10,main:'Deux mains',kg:'',note:''});}
   else if(c==='del'&&r){if(!chrDel){chrDel=true;render();return;}L.splice(chrSel,1);chrSel=0;chrPick=null;save('coach:chrsel',0);}
-  else if(d.chrex!=null&&r){r.steps[Number(d.chrex)].ex=d.v;}
+
   else if(d.chrdup!=null&&r){const j=Number(d.chrdup);r.steps.splice(j+1,0,{...r.steps[j]});}
   else if(d.chrrm!=null&&r){r.steps.splice(Number(d.chrrm),1);}
   else if(d.chrup!=null&&r){const j=Number(d.chrup);[r.steps[j-1],r.steps[j]]=[r.steps[j],r.steps[j-1]];}
