@@ -1097,12 +1097,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TM.end)tm
 // Entraînements : blocs d'exercices écrits par l'utilisateur (menu Plus, gardés sur le téléphone), choisis et lancés dans l'étape Autre
 const CHR_CATS=['Échauffement','Doigts','Renforcement','Mobilité','Gainage','Escalade','Récupération','Autre'];
 const CHR_MODES=['Automatique','Manuel'];
-const chrCat=st=>CHR_CATS.includes(st.cat)?st.cat:({'Suspension':'Doigts','Tractions':'Renforcement','Pompes':'Renforcement','Gainage':'Gainage','Relevés de jambes':'Gainage'}[st.ex]||'Autre');
+const chrCat=st=>CHR_CATS.includes(st.cat)?st.cat:st.ex==='Suspension'?'Doigts':['Tractions','Pompes'].includes(st.ex)?'Renforcement':['Gainage','Relevés de jambes'].includes(st.ex)?'Gainage':'Autre';
 const chrCatLbl=st=>chrCat(st)==='Autre'?(String(st.catAutre||'').trim()||'Autre'):chrCat(st);
 const CHR_DEF=()=>[{nom:'Suspensions une main',tours:5,reposT:60,steps:[{k:'Effort',ex:'Suspension',m:'Durée',d:10,main:'Droite',kg:'',note:''},{k:'Repos',d:5},{k:'Effort',ex:'Suspension',m:'Durée',d:10,main:'Gauche',kg:'',note:''},{k:'Repos',d:20}]},
   {nom:'Pompes et tractions',tours:3,reposT:0,steps:[{k:'Effort',ex:'Tractions',m:'Répétitions',reps:6,d:'',main:'Deux mains',kg:'',note:''},{k:'Repos',d:60},{k:'Effort',ex:'Pompes',m:'Répétitions',reps:15,d:'',main:'Deux mains',kg:'',note:''},{k:'Repos',d:90}]}];
 // Les anciennes répétitions étaient toujours sans décompte, même si une durée cachée existait.
-const chrNormalize=r=>({...r,steps:r.steps.map(st=>st.mode?st:{...st,mode:st.k!=='Repos'&&st.m==='Répétitions'?'Manuel':'Automatique',...(st.k!=='Repos'&&st.m==='Répétitions'?{d:''}:{})})});
+const chrNormalize=r=>({...r,steps:r.steps.map(st=>({...st,...(st.k!=='Repos'?{cat:chrCat(st)}:{}),...(!st.mode?{mode:st.k!=='Repos'&&st.m==='Répétitions'?'Manuel':'Automatique',...(st.k!=='Repos'&&st.m==='Répétitions'?{d:''}:{})}:{})}))});
 const CHRR={chr:(load('coach:chronos')||CHR_DEF()).map(chrNormalize)};let chrSel=Math.max(0,Math.min(Number(load('coach:chrsel'))||0,CHRR.chr.length-1)),chrDel=false,chrPick=null;
 const saveChr=()=>save('coach:chronos',CHRR.chr);
 const chrSilent=()=>localStorage.getItem('coach:chrsilent')==='1';
