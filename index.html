@@ -468,7 +468,7 @@ function viewAccueil(){const td=iso(new Date()),S=dayState(td),p=(S.p||[]).filte
   o+='</section>';
   // Le coach
   const m=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?1:-1)[0];
-  if(m)o+='<section class="card home"><h3>Le coach <span class="psub">'+esc((m.type?m.type+' · ':'')+(m.at||'').slice(8,10)+'/'+(m.at||'').slice(5,7)+' '+(m.at||'').slice(11,16))+'</span></h3><p class="hmsg">'+esc(m.text)+'</p><button type="button" class="add" data-gochat="1">Répondre dans Discussion</button></section>';
+  if(m)o+='<section class="card home"><h3>Le coach <span class="psub">'+esc((m.type?m.type+' · ':'')+(m.at||'').slice(8,10)+'/'+(m.at||'').slice(5,7)+' '+(m.at||'').slice(11,16))+'</span></h3><p class="hmsg">'+esc(m.text)+'</p><button type="button" class="add" data-gochat="'+secOfMsg(m)+'">Répondre dans Discussion</button></section>';
   // Ta semaine
   const mo=monday(td),days=Array.from({length:7},(_,i)=>addDays(mo,i));let prev=0,fait=0;
   const dots=days.map(d=>{const z=dayState(d);const w=(z.p||[]).some(x=>!/Repos/.test(x.type)&&x.statut!=='Sauté')||z.done;if(w)prev++;if(z.done)fait++;
@@ -484,27 +484,42 @@ function viewAccueil(){const td=iso(new Date()),S=dayState(td),p=(S.p||[]).filte
   return o;}
 // ---------- discussion ----------
 let chatDraft=localStorage.getItem('coach:chatdraft')||'',pendingQ=[];
-function feedHtml(){const seen=new Set();
+// Discussion en sections : chaque message du coach est rangé selon son type ; une réponse envoyée depuis une section
+// commence par « (Réponse à : …) », ce qui la range dans cette section (et donne le contexte au coach)
+const CSECS=[['sdj','Séances du jour',/séance du jour/i],['plan','Programme et planning',/programme|planning/i],['ret','Retours et bilans',/retour|bilan/i]];
+let chatSec='all';const chatDrafts=Object.assign({all:chatDraft},load('coach:chatdrafts')||{});
+const secOfType=ty=>{const x=CSECS.find(c=>c[2].test(ty||''));return x?x[0]:'';};
+const secOfMsg=m=>secOfType(m&&m.type)||'all';
+const RE_CTX=/^\(Réponse à : ([^)]*)\)\s*/;
+function chatRows(){const seen=new Set();
   const rets=(cache.retours||[]).concat(cache.msgs||[]).filter(m=>String(m.text||'').trim()&&!/erreur/i.test(m.type||'')).filter(m=>{const k=m.day+'|'+m.at+'|'+m.text;if(seen.has(k))return false;seen.add(k);return true;})
-    .map(m=>({at:m.at||'',from:'Coach',text:m.text,ret:m}));
-  const rows=(cache.chat||[]).concat(rets).sort((a,b)=>String(a.at).slice(0,16)<String(b.at).slice(0,16)?-1:String(a.at).slice(0,16)>String(b.at).slice(0,16)?1:0);
+    .map(m=>({at:m.at||'',from:'Coach',text:m.text,ret:m,sec:secOfType(m.type)}));
+  const rows=(cache.chat||[]).map(m=>Object.assign({},m)).concat(rets).sort((a,b)=>String(a.at).slice(0,16)<String(b.at).slice(0,16)?-1:String(a.at).slice(0,16)>String(b.at).slice(0,16)?1:0);
+  let last='';rows.forEach(m=>{if(m.ret)return;const me=!/^coach/i.test(m.from);
+    if(me){const c=RE_CTX.exec(m.text||'');m.ctx=c?c[1]:'';m.sec=c?secOfType(c[1]):'';m.body=c?m.text.slice(c[0].length):m.text;last=m.sec;}
+    else{m.sec=last;m.body=m.text;}});
+  return rows;}
+function feedHtml(sec){sec=sec||'all';
+  const rows=chatRows().filter(m=>sec==='all'||m.sec===sec);
   const when=a=>a?esc(a.slice(8,10)+'/'+a.slice(5,7)+' '+a.slice(11,16)):'';
   const bub=(me,head,text,cls)=>'<div class="bub '+(me?'me':'co')+(cls?' '+cls:'')+'"><small>'+head+'</small>'+esc(text)+'</div>';
-  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+(m.ret?' · '+esc(m.ret.type||'Retour')+(m.ret.day&&m.ret.day!==String(m.at).slice(0,10)?' du '+esc(nice(m.ret.day)):''):'')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':'')+(me&&/limite/i.test(m.statut)?' · limite atteinte, pas de réponse':''),m.text);}).join('');
-  h+=pendingQ.map(j=>bub(true,'Toi · '+when(j.payload.stamp)+' · pas encore envoyé',j.payload.text,'wait')).join('');
-  return h||'<p class="hint">Pose ta question au coach ici. Elle s\'écrit dans l\'onglet Discussion du Sheet, et sa réponse apparaît ici quelques minutes après.</p>';}
-function histHtml(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:(a.at<b.at?1:-1));
-  if(!all.length)return '<p class="hint">Aucun message du coach pour l\'instant.</p>';
-  let h='',cur='';all.forEach(m=>{if(m.day!==cur){cur=m.day;h+='<p class="hday">'+esc(nice(m.day))+(m.day===iso(new Date())?' · auj.':'')+'</p>';}
-    h+='<div class="bub co"><small>Coach'+(m.type?' · '+esc(m.type):'')+' · écrit le '+esc((m.at||'').slice(8,10)+'/'+(m.at||'').slice(5,7)+' '+(m.at||'').slice(11,16))+'</small>'+esc(m.text)+'</div>';});
-  return '<div class="feed">'+h+'</div><p class="hint">Messages des 7 derniers jours et des jours à venir, plus ceux des jours que tu as ouverts.</p>';}
-function viewChat(){const n=(cache.msgs||[]).length;
-  return '<section class="card"><details class="capd" data-capd="hist"'+(capOpen.hist?' open':'')+'><summary><h3>Messages du coach'+(n?' · '+n:'')+'</h3></summary>'+histHtml()+'</details></section>'
-    +'<section class="card"><details class="capd" data-capd="chat"'+(capOpen.chat!==false?' open':'')+'><summary><h3>Discussion avec le coach</h3></summary><div class="feed" id="feed">'+feedHtml()+'</div>'
-    +'<label class="l" for="chatin">Ton message</label><textarea id="chatin" rows="3" placeholder="Ex. : je peux décaler la séance de demain à jeudi ?">'+esc(chatDraft)+'</textarea>'
-    +'<p class="hint">Sans réseau, ton message attend sur le téléphone et part dès que tu captes.</p></details></section>';}
-async function sendQuestion(){const t=chatDraft.trim();if(!t)throw{message:'écris d\'abord ton message'};
-  await enqueue({kind:'question',day,payload:{text:t,stamp:parisStamp()}});chatDraft='';localStorage.removeItem('coach:chatdraft');}
+  let h=rows.map(m=>{const me=!/^coach/i.test(m.from);return bub(me,(me?'Toi':'Coach')+(m.ret?' · '+esc(m.ret.type||'Retour')+(m.ret.day&&m.ret.day!==String(m.at).slice(0,10)?' du '+esc(nice(m.ret.day)):''):'')+(me&&m.ctx?' · réponse à '+esc(m.ctx):'')+' · '+when(m.at)+(me&&/attente/i.test(m.statut)?' · en attente de réponse':'')+(me&&/limite/i.test(m.statut)?' · limite atteinte, pas de réponse':''),m.body!=null?m.body:m.text);}).join('');
+  h+=pendingQ.filter(j=>{const c=RE_CTX.exec(j.payload.text);return sec==='all'||(c&&secOfType(c[1])===sec);}).map(j=>{const c=RE_CTX.exec(j.payload.text);return bub(true,'Toi'+(c?' · réponse à '+esc(c[1]):'')+' · '+when(j.payload.stamp)+' · pas encore envoyé',c?j.payload.text.slice(c[0].length):j.payload.text,'wait');}).join('');
+  return h||(sec==='all'?'<p class="hint">Pose ta question au coach ici. Elle s\'écrit dans l\'onglet Discussion du Sheet, et sa réponse apparaît ici quelques minutes après.</p>':'<p class="hint">Aucun message pour l\'instant.</p>');}
+// Contexte d'une réponse : le dernier message du coach de la section
+function secCtx(sec){const c=CSECS.find(x=>x[0]===sec);if(!c)return '';
+  const m=chatRows().filter(r=>r.ret&&r.sec===sec).pop();
+  return m?(m.ret.type||c[1]).toLowerCase()+(m.ret.day?' du '+nice(m.ret.day):''):c[1].toLowerCase();}
+function viewChat(){
+  const card=(sec,label)=>{const k='chat-'+sec,open=sec==='all'?capOpen[k]!==false:!!capOpen[k];
+    const n=sec==='all'?0:chatRows().filter(m=>m.sec===sec&&m.ret).length;
+    return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>'+esc(label)+(n?' <span class="psub">· '+n+'</span>':'')+'</h3></summary><div class="feed" id="feed-'+sec+'">'+feedHtml(sec)+'</div>'
+    +'<label class="l" for="chatin-'+sec+'">'+(sec==='all'?'Ton message':'Ta réponse')+'</label><textarea class="chatin" id="chatin-'+sec+'" data-sec="'+sec+'" rows="3" placeholder="'+(sec==='all'?'Ex. : je peux décaler la séance de demain à jeudi ?':'Elle partira avec son contexte : '+esc(secCtx(sec)))+'">'+esc(chatDrafts[sec]||'')+'</textarea>'
+    +(sec==='all'?'<p class="hint">Sans réseau, ton message attend sur le téléphone et part dès que tu captes.</p>':'<button type="button" class="add" data-chatsend="'+sec+'">Envoyer la réponse</button>')+'</details></section>';};
+  return CSECS.map(c=>card(c[0],c[1])).join('')+card('all','Tout');}
+async function sendQuestion(sec){sec=sec||chatSec;const raw=String(chatDrafts[sec]||'').trim();if(!raw)throw{message:'écris d\'abord ton message'};
+  const ctx=sec==='all'?'':secCtx(sec);const t=(ctx?'(Réponse à : '+ctx+') ':'')+raw;
+  await enqueue({kind:'question',day,payload:{text:t,stamp:parisStamp()}});chatDrafts[sec]='';save('coach:chatdrafts',chatDrafts);if(sec==='all')localStorage.removeItem('coach:chatdraft');}
 // ---------- planning ----------
 const addDays=(s,n)=>{const d=fromIso(s);d.setDate(d.getDate()+n);return iso(d)};
 let cache=load('coach:plans')||{plans:{},matin:{},msgs:[],from:'',to:'',at:''};
@@ -523,7 +538,7 @@ function splitSteps(c){
   return{pre,steps};}
 function renderCoach(){const all=(cache.msgs||[]).slice().sort((a,b)=>a.at<b.at?1:-1);const today=iso(new Date());
   const mine=all.filter(m=>m.day===day);
-  const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'<button type="button" class="golnk" data-gochat="1">Répondre dans Discussion</button></div>';
+  const box=m=>'<div class="msg"><small>Coach'+(m.type?' · '+esc(m.type):'')+(m.day!==day?' · pour le '+esc(nice(m.day)):'')+' · '+esc(m.at.slice(8,10)+'/'+m.at.slice(5,7)+' '+m.at.slice(11))+'</small>'+esc(m.text)+'<button type="button" class="golnk" data-gochat="'+secOfMsg(m)+'">Répondre dans Discussion</button></div>';
   const list=mine;
   $('pmsgs').textContent=list.length?' · '+t(list.length>1?'{n} messages du coach':'{n} message du coach',{n:list.length}):'';
   $('coach').innerHTML=(allMsgs?list:list.slice(0,1)).map(box).join('')+(list.length>1?'<button type="button" class="more" id="moremsg">'+(allMsgs?t('Afficher seulement le dernier'):t('Afficher les {n} autres messages',{n:list.length-1}))+'</button>':'');}
@@ -670,7 +685,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
   h+=capBlock('seance');
   if(D.sent.seance)h+='<p class="hint">Déjà envoyé le '+esc(D.sent.seance.ts)+'. Renvoyer corrige les mêmes lignes du Sheet.</p>';
   return wizard(h);}
-const capOpen=Object.assign({chat:true},load('coach:discopen')||{});
+const capOpen=Object.assign({},load('coach:discopen')||{});
 function capBlock(k,tip){const open=capOpen[k]||images[k].length>0;
   return '<section class="card"><details class="capd" data-capd="'+k+'"'+(open?' open':'')+'><summary><h3>Capture (facultatif)'+(images[k].length?' · '+images[k].length+' image'+(images[k].length>1?'s':''):'')+'</h3></summary>'+
   (tip?'<p class="hint">'+tip+'</p>':'')+
@@ -699,8 +714,8 @@ function render(){renderPlan();document.body.classList.toggle('athome',tab==='ac
   ['accueil','matin','seance','semaine','blocs','retours','discussion','profil','reglages'].forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab;});$('menu').classList.toggle('on',['semaine','blocs','retours','discussion','reglages'].includes(tab));
   $('plan').classList.toggle('offtab',tab==='accueil'||tab==='profil'||tab==='blocs'||tab==='retours'||tab==='reglages');
   if(tab==='reglages'){if($('setupbox').parentNode!==$('v-reglages')){$('v-reglages').appendChild($('setupbox'));$('setup').hidden=true;fillSetup();}$('setupbox').querySelector('h2').textContent='Connexion';$('salbox').hidden=false;$('cfghint').textContent='Ton compte et tes salles. Les envois en attente apparaissent en haut de l\'écran.';}
-  else if(tab==='discussion'&&document.activeElement?.id==='chatin'&&$('feed')){$('feed').innerHTML=feedHtml();}else $('v-'+tab).innerHTML=tab==='accueil'?viewAccueil():tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='retours'?viewRetours():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
-  if(tab==='discussion')setTimeout(()=>{const f=$('feed');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
+  else if(tab==='discussion'&&document.activeElement?.classList?.contains('chatin')&&$('feed-all')){['all'].concat(CSECS.map(c=>c[0])).forEach(x=>{const f=$('feed-'+x);if(f)f.innerHTML=feedHtml(x);});}else $('v-'+tab).innerHTML=tab==='accueil'?viewAccueil():tab==='matin'?viewMatin():tab==='seance'?viewSeance():tab==='semaine'?viewWeek():tab==='blocs'?viewBlocs():tab==='retours'?viewRetours():tab==='profil'?viewProfil():tab==='discussion'?viewChat():viewMatin();
+  if(tab==='discussion')setTimeout(()=>{const f=$('feed-all');if(f)f.lastElementChild?.scrollIntoView({block:'end'});},0);
   document.querySelector('.send').hidden=tab==='accueil'||tab==='semaine'||tab==='blocs'||tab==='retours'||tab==='reglages';
   $('go').textContent=busy?'Envoi…':tab==='profil'?(entOn?(entLast()?'Envoyer au coach':'Suivant'):'Enregistrer le profil'):tab==='matin'?(D.sent.matin?'Mettre à jour':'Envoyer au coach'):tab==='discussion'?'Envoyer au coach':tab==='seance'?(!wizLast()?'Suivant':D.sent.seance?'Mettre à jour le compte rendu':'Envoyer le compte rendu'):'Envoyer la capture';
   $('go').disabled=busy;if(tab==='profil'){const off=!entOn&&!Object.keys(PE).length&&!injDraft.trim();$('go').classList.toggle('off',off);}$('back').hidden=!((tab==='seance'&&sstep>0)||(tab==='profil'&&entOn&&estep>0));const need=tab==='seance'&&wizLast()?missingSeance():tab==='profil'&&entOn&&entLast()?entMissing().map(x=>x[0]):[];$('need').hidden=!need.length;$('need').textContent=need.length?t('Il manque : {liste}',{liste:need.map(x=>t(x)).join(', ')}):'';if(tab!=='profil'||entOn)$('go').classList.toggle('off',need.length>0);}
@@ -859,7 +874,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.id==='prev'||b.id==='next'){goDay(b.id==='next'?1:-1);return;}
   if(b.getAttribute('role')==='tab'){$('drawer').hidden=true;const nt=b.id.slice(2);if(nt==='profil')loadProfil();if(nt===tab){window.scrollTo({top:0,behavior:'smooth'});return;}tab=nt;say('');render();animate('in');if(tab==='semaine')loadRange();if(tab==='blocs'&&navigator.onLine)refreshPlans();if(tab==='discussion'&&navigator.onLine)refreshPlans();if(tab==='retours')loadRetours();if(tab==='accueil'&&navigator.onLine)refreshPlans();return;}
   if(b.dataset.home){const t=iso(new Date());if(day!==t){day=t;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};prefillMatin();}const v=b.dataset.home;$('drawer').hidden=true;tab=v;say('');if(v==='profil')loadProfil();render();animate('in');window.scrollTo(0,0);if(v==='semaine')loadRange();restoreDay();return;}
-  if(b.dataset.gochat){$('drawer').hidden=true;tab='discussion';capOpen.chat=true;say('');render();animate('in');if(navigator.onLine)refreshPlans();setTimeout(()=>{const f=$('chatin');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});},120);return;}
+  if(b.dataset.chatsend){chatSec=b.dataset.chatsend;submit();return;}
+  if(b.dataset.gochat){const x=CSECS.some(c=>c[0]===b.dataset.gochat)?b.dataset.gochat:'all';chatSec=x;$('drawer').hidden=true;tab='discussion';capOpen['chat-'+x]=true;say('');render();animate('in');if(navigator.onLine)refreshPlans();setTimeout(()=>{const f=$('chatin-'+x);if(f)f.scrollIntoView({behavior:'smooth',block:'center'});},120);return;}
   if(b.id==='moremsg'){allMsgs=!allMsgs;renderCoach();return;}
   if(b.dataset.wk){day=addDays(day,Number(b.dataset.wk));loadDay();render();loadRange();restoreDay();return;}
   if(b.dataset.goday){day=b.dataset.goday;tab=day>iso(new Date())?'matin':'seance';loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();window.scrollTo(0,0);restoreDay();return;}
@@ -874,8 +890,8 @@ document.addEventListener('input',e=>{const ba=/^seance\.blocs\.(\d+)\.bdAutre$/
   if(e.target.dataset?.ef!=null){entForce[e.target.dataset.ef]=e.target.value;save('coach:entforce',entForce);return;}
   if(e.target.id==='recin'){recVal[recOpen]=e.target.value;return;}
   if(e.target.dataset?.bc!=null){boards()[Number(e.target.dataset.bc)].custom=e.target.value;setBoards();updGo();return;}
-  if(e.target.id==='chatin'){chatDraft=e.target.value;localStorage.setItem('coach:chatdraft',chatDraft);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k==='hist'||k==='chat'||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x==='hist'||x==='chat'||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
+  if(e.target.classList?.contains('chatin')){const x=e.target.dataset.sec||'all';chatSec=x;chatDrafts[x]=e.target.value;save('coach:chatdrafts',chatDrafts);return;}const f=e.target.dataset?.f;if(!f)return;let v=e.target.value;if(e.target.type==='number')v=v===''?'':Number(v);setP(f,v);});
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.capd;if(k){capOpen[k]=e.target.open;if(k.startsWith('chat-')||k.startsWith('p-')){const o={};Object.keys(capOpen).filter(x=>x.startsWith('chat-')||x.startsWith('p-')).forEach(x=>o[x]=!!capOpen[x]);save('coach:discopen',o);}}},true);
 document.addEventListener('change',async e=>{if(e.target.dataset?.bn!=null){boards()[Number(e.target.dataset.bn)].name=e.target.value;setBoards();render();return;}if(e.target.dataset?.bg!=null){boards()[Number(e.target.dataset.bg)].grade=e.target.value;setBoards();render();return;}if(e.target.id==='dpick'){const v=e.target.value;if(v&&v!==day){day=v;loadDay();images={seance:[],capture:[],matin:[]};readings={seance:'',capture:'',matin:''};say('');prefillMatin();render();loadPlan(day);restoreDay();}return;}
   if(e.target.classList?.contains('bdsel')){const x=D.seance.blocs[Number(e.target.dataset.i)];if(x){const v=e.target.value;if(v==='Autre'){x.bdAutreOn=true;x.pl=String(x.bdAutre||'').trim()||'Autre board';}else{x.bdAutreOn=false;x.pl=v;}x.lastBoard=x.pl;persist();render();}return;}
   if(e.target.classList?.contains('refsel')){const bl=D.seance.blocs[Number(e.target.dataset.i)];const x=(cache.blocs||[]).find(y=>String(y.row)===e.target.value);
