@@ -148,6 +148,23 @@ textarea{min-height:70px;resize:vertical}
 .onb .pri{display:block;width:100%;height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 19px "Barlow Condensed",sans-serif;margin:14px 0 8px}
 .onb .add{width:100%}
 .bfb{all:unset;cursor:pointer;display:block;width:100%;text-align:center;margin-top:12px;padding:10px 0 4px;border-top:1px solid var(--line);color:var(--mute);font-weight:600}
+.chst.rep{border-style:dashed}
+.chgo{width:100%;height:56px;margin-top:12px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 20px Barlow,sans-serif}
+#crun{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;color:#fff;background:var(--band);padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+#crun.eff{background:#c2410c}#crun.rep{background:#1f6f66}#crun.prep{background:var(--band)}
+#crun .crtop{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 17px Barlow,sans-serif;opacity:.95}
+#crun .crtop button{background:#fff3;border:0;color:#fff;border-radius:10px;height:40px;padding:0 14px;font:600 16px Barlow,sans-serif}
+#crun .crmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+#crun .crlbl{font:700 40px/1.1 "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+#crun .crn{font:700 min(34vw,190px)/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+#crun .crsub{font:600 22px Barlow,sans-serif}
+#crun .crnext{margin-top:14px;font:500 18px Barlow,sans-serif;opacity:.85}
+#crun .crbtns{display:flex;gap:10px}
+#crun .crbtns.col{flex-direction:column}
+#crun .crbtns button{flex:1;height:64px;border:0;border-radius:16px;background:#fff3;color:#fff;font:700 17px Barlow,sans-serif;white-space:nowrap;padding:0 6px}
+#crun .crbtns button.big{flex:1.3;background:#fff;color:#14213d}
+#crun .crbtns button.ghost{background:none;border:1.5px solid #fff8}
+#crun .crbtns button:disabled{opacity:.35}
 .tmd{font:700 60px/1.1 "Barlow Condensed",Barlow,sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 10px}
 .tmset{justify-content:center;align-items:center;gap:8px}
 .tmset b{min-width:2.2ch;text-align:center;font-size:20px}
@@ -728,8 +745,8 @@ const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const numIn=(key,val,step=1,ph='')=>'<div class="num"><button type="button" data-dec="'+key+'" data-step="'+step+'" aria-label="moins">−</button><input type="number" inputmode="decimal" data-f="'+key+'" value="'+esc(val??'')+'" placeholder="'+esc(ph)+'"><button type="button" data-inc="'+key+'" data-step="'+step+'" aria-label="plus">+</button></div>';
 const fingers=(pfx,obj,autre)=>FINGERS.map(([k,l])=>'<div class="finger"><span>'+l+'</span>'+chips(pfx+'.'+k,R(0,10),obj[k]??'','hot')+'</div>').join('')+'<label class="l">Autre gêne (doigt, épaule, coude…)</label><input type="text" data-f="'+pfx+'Autre" value="'+esc(autre||'')+'" placeholder="Rien">';
 // path get/set on D
-const getP=p=>p.split('.').reduce((o,k)=>o?.[k],D);
-const setP=(p,v)=>{const ks=p.split('.');let o=D;for(let i=0;i<ks.length-1;i++){o[ks[i]]=o[ks[i]]??(/^\d+$/.test(ks[i+1])?[]:{});o=o[ks[i]];}o[ks.at(-1)]=v;persist();};
+const getP=p=>p.split('.').reduce((o,k)=>o?.[k],p.startsWith('chr.')?CHRR:D);
+const setP=(p,v)=>{const ks=p.split('.'),ch=p.startsWith('chr.');let o=ch?CHRR:D;for(let i=0;i<ks.length-1;i++){o[ks[i]]=o[ks[i]]??(/^\d+$/.test(ks[i+1])?[]:{});o=o[ks[i]];}o[ks.at(-1)]=v;ch?saveChr():persist();};
 
 function viewMatin(){const m=D.matin;
   return '<section class="card"><h3>Ta forme</h3>'+
@@ -766,7 +783,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
       (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'}).join('')+'</section>';}
   const g=s.gain;
   const cpl=p&&p.cont?splitSteps(p.cont).steps.filter(st=>/compl|renfo|gainage|pompe|mobil|étir|etir|soulever|lift|antago|suspens|poutre|front/i.test(st.title+' '+st.body.slice(0,80))&&!/chauff/i.test(st.title)):[];
-  h+='\x01renfo\x02'+(cpl.length?'<section class="card"><h3>Ce qui est prévu (hors grimpe)</h3>'+cpl.map(st=>'<p style="margin:6px 0"><b>'+esc(st.n+'. '+st.title)+'</b><br><span class="hint">'+esc(st.body.slice(st.title.length).replace(/^\s*:\s*/,''))+'</span></p>').join('')+'<p class="hint">Note ci-dessous ce que tu as vraiment fait.</p></section>':'')+
+  h+='\x01renfo\x02'+chrBlock()+(cpl.length?'<section class="card"><h3>Ce qui est prévu (hors grimpe)</h3>'+cpl.map(st=>'<p style="margin:6px 0"><b>'+esc(st.n+'. '+st.title)+'</b><br><span class="hint">'+esc(st.body.slice(st.title.length).replace(/^\s*:\s*/,''))+'</span></p>').join('')+'<p class="hint">Note ci-dessous ce que tu as vraiment fait.</p></section>':'')+
   '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
   '<label class="l">Durée</label><div class="row g">'+numIn('seance.mobMin',s.mobMin,5,'0')+'<span class="hint">min</span></div>'+
   '<input type="text" data-f="seance.mobNote" value="'+esc(s.mobNote||'')+'" placeholder="Détail (facultatif)" style="margin-top:8px"></section>'+
@@ -987,6 +1004,9 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
+  if(b.dataset.cr){crCmd(b.dataset.cr);return;}
+  if(b.dataset.chr||b.dataset.chrsel!=null||b.dataset.chrdup!=null||b.dataset.chrrm!=null||b.dataset.chrup!=null||b.dataset.chrun!=null){chrCmd(b);return;}
+  if(b.dataset.k==='chrsilent'){localStorage.setItem('coach:chrsilent',chrSilent()?'0':'1');render();return;}
   if(b.dataset.k){const k=b.dataset.k;let v=b.dataset.v;if(/^\d+(\.\d+)?$/.test(v)&&!k.endsWith('.cot'))v=Number(v);
     if(k==='matin.repos'){D.matin.repos=!D.matin.repos;persist();render();return;}
     if(k==='seance.noGene'){const on=!D.seance.noGene;D.seance.noGene=on;if(on)FINGERS.forEach(([f])=>{D.seance.gene[f]=0;});persist();render();return;}
@@ -1071,6 +1091,94 @@ function tmCmd(c){
   else{TM.dur=Math.min(5940,Math.max(15,TM.dur+Number(c)));localStorage.setItem('coach:timer',TM.dur);if(!TM.end)TM.left=0;}
   render();}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TM.end)tmTick();});
+// Chrono doigts : suites d'étapes écrites par l'utilisateur (gardées sur le téléphone), lancées avec bips
+const CHR_DEF=()=>({nom:'Suspensions une main',tours:5,reposT:60,steps:[{k:'Effort',d:10,main:'Droite',kg:'',note:''},{k:'Repos',d:5},{k:'Effort',d:10,main:'Gauche',kg:'',note:''},{k:'Repos',d:20}]});
+const CHRR={chr:load('coach:chronos')||[CHR_DEF()]};let chrSel=Math.min(Number(load('coach:chrsel'))||0,CHRR.chr.length-1),chrDel=false;
+const saveChr=()=>save('coach:chronos',CHRR.chr);
+const chrSilent=()=>localStorage.getItem('coach:chrsilent')==='1';
+const sec2=x=>{x=Math.round(x);return x<60?x+' s':Math.floor(x/60)+' min'+(x%60?' '+String(x%60).padStart(2,'0'):'');};
+const kgTxt=kg=>kg===''||kg==null?'':(Number(kg)>0?'+':'')+kg+' kg';
+const stLbl=st=>st.k==='Repos'?'Repos':st.main==='Deux mains'?'Deux mains':'Main '+(st.main||'Droite').toLowerCase();
+function chrSeq(r){const out=[];const n=Math.max(1,Number(r.tours)||1);
+  for(let t=1;t<=n;t++){r.steps.forEach((st,i)=>{if(Number(st.d)>0)out.push({...st,k:st.k||'Effort',d:Number(st.d),tour:t,i});});if(t<n&&Number(r.reposT)>0)out.push({k:'Repos',d:Number(r.reposT),tour:t,i:-1,entre:true});}
+  return out;}
+const chrTotal=r=>chrSeq(r).reduce((a,x)=>a+x.d,0);
+function chrDesc(r){return r.steps.map(st=>stLbl(st)+' '+(Number(st.d)||0)+' s'+(st.k!=='Repos'&&kgTxt(st.kg)?' '+kgTxt(st.kg):'')+(st.k!=='Repos'&&String(st.note||'').trim()?' ('+st.note.trim()+')':'')).join(', ')+(Number(r.tours)>1?' ; '+r.tours+' tours'+(Number(r.reposT)>0?', '+r.reposT+' s entre les tours':''):'');}
+function chrBlock(){const L=CHRR.chr,r=L[chrSel],P='chr.'+chrSel+'.',noted=D.seance.chr||[];
+  let h='<section class="card"><details class="capd" data-capd="chr"'+(capOpen.chr?' open':'')+'><summary><h3>Chrono doigts'+(noted.length?' · ✓':'')+'</h3></summary>'+
+  '<p class="hint">Écris ta suite d\'étapes une fois, elle reste sur le téléphone. Lance-la : un bip à chaque changement, 3 petits bips avant la fin de chaque étape.</p>'+
+  '<div class="chips">'+L.map((x,i)=>'<button type="button" class="chip" data-chrsel="'+i+'" aria-pressed="'+(i===chrSel)+'">'+esc(x.nom||'Sans nom')+'</button>').join('')+'<button type="button" class="chip" data-chr="new">+ Nouvelle</button></div>';
+  if(r){h+='<label class="l">Nom</label><input type="text" data-f="'+P+'nom" value="'+esc(r.nom||'')+'" placeholder="Ex. Max hangs 20 mm">'+
+    r.steps.map((st,j)=>{const Q=P+'steps.'+j+'.',rep=st.k==='Repos';return '<div class="bloc chst'+(rep?' rep':'')+'"><div class="hd"><b>'+(j+1)+'. '+esc(stLbl(st))+' <span class="hint">'+(Number(st.d)||0)+' s</span></b><span class="row g">'+
+      (j?'<button type="button" class="x" data-chrup="'+j+'" aria-label="Monter">↑</button>':'')+'<button type="button" class="x" data-chrdup="'+j+'">Copier</button><button type="button" class="x" data-chrrm="'+j+'">Retirer</button></span></div>'+
+      chips(Q+'k',['Effort','Repos'],st.k||'Effort')+
+      '<label class="l">Durée <span class="hint">(secondes)</span></label>'+numIn(Q+'d',st.d,5,'10')+
+      (rep?'':'<label class="l">Main</label>'+chips(Q+'main',['Droite','Gauche','Deux mains'],st.main||'Droite')+
+      '<label class="l">Charge <span class="hint">(kg ajoutés, négatif = allègement)</span></label>'+numIn(Q+'kg',st.kg,1,'0')+
+      '<input type="text" data-f="'+Q+'note" value="'+esc(st.note||'')+'" placeholder="Prise (ex. réglette 20 mm, semi-arqué)" style="margin-top:8px">')+'</div>';}).join('')+
+    '<button type="button" class="add" data-chr="add">+ Ajouter une étape</button>'+
+    '<label class="l">Tours <span class="hint">(la suite entière, répétée)</span></label>'+numIn(P+'tours',r.tours,1,'1')+
+    (Number(r.tours)>1?'<label class="l">Repos entre les tours <span class="hint">(secondes)</span></label>'+numIn(P+'reposT',r.reposT,15,'0'):'')+
+    '<p class="hint">Durée totale : '+sec2(chrTotal(r))+' (plus 5 s pour te mettre en place).</p>'+
+    '<div style="margin-top:6px">'+chips('chrsilent',['Bip même en mode silencieux'],chrSilent()?'Bip même en mode silencieux':'')+'</div>'+
+    '<p class="hint">Cette option peut mettre ta musique en pause pendant le chrono.</p>'+
+    '<button type="button" class="tmb chgo" data-chr="go">▶ Lancer</button>'+
+    '<button type="button" class="x" data-chr="del" style="margin-top:12px">'+(chrDel?'Toucher encore pour supprimer « '+esc(r.nom||'Sans nom')+' »':'Supprimer cette suite')+'</button>';}
+  if(noted.length)h+='<label class="l">Noté dans cette séance</label>'+noted.map((x,i)=>'<div class="encours"><span><b>'+esc(x.nom)+'</b> <span class="hint">'+esc(x.fait)+'</span></span><button type="button" class="x" data-chrun="'+i+'">Retirer</button></div>').join('');
+  return h+'</details></section>';}
+// Lecture
+const CR={seq:[],i:0,end:0,left:0,iv:0,ac:null,wl:null,r:null,lastS:null,done:false,efforts:0};
+function crBeep(f,d,t0=0,n=1){try{const a=CR.ac;if(!a)return;for(let k=0;k<n;k++){const t=a.currentTime+t0+k*(d+0.12),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d);}}catch(e){}}
+function crCue(x){if(!x)return crBeep(1175,0.25,0,3);x.k==='Repos'?crBeep(523,0.45):crBeep(988,0.45);try{navigator.vibrate&&navigator.vibrate(x.k==='Repos'?200:[150,80,150]);}catch(e){}}
+async function crWake(){try{if(navigator.wakeLock&&!document.hidden&&!CR.done)CR.wl=await navigator.wakeLock.request('screen');}catch(e){CR.wl=null;}}
+function crLeft(){return CR.end?(CR.end-Date.now())/1000:CR.left;}
+function crStart(){const r=CHRR.chr[chrSel];if(!r)return;const seq=chrSeq(r);if(!seq.length){say('Ajoute au moins une étape avec une durée.','err');return;}
+  try{if(navigator.audioSession)navigator.audioSession.type=chrSilent()?'playback':'auto';}catch(e){}
+  try{CR.ac=CR.ac||new (window.AudioContext||window.webkitAudioContext)();CR.ac.resume&&CR.ac.resume();crBeep(1,0.01);}catch(e){}
+  Object.assign(CR,{r,seq:[{k:'Prêt',d:5,tour:1,i:-1}].concat(seq),i:0,left:0,done:false,efforts:0,lastS:null});CR.end=Date.now()+5000;
+  clearInterval(CR.iv);CR.iv=setInterval(crTick,100);crWake();crDraw();}
+function crGo(i,cue=true){CR.i=i;CR.lastS=null;if(i>=CR.seq.length){crFinish();return;}const x=CR.seq[i];if(CR.end||!CR.left){CR.end=Date.now()+x.d*1000;CR.left=0;}else CR.left=x.d;if(cue)crCue(x);crDraw();}
+function crTick(){if(!CR.end)return;let l=crLeft();
+  if(l<=0){let i=CR.i,over=-l;const x0=CR.seq[i];if(x0&&x0.k==='Effort')CR.efforts++;i++;
+    while(i<CR.seq.length&&over>=CR.seq[i].d){over-=CR.seq[i].d;if(CR.seq[i].k==='Effort')CR.efforts++;i++;}
+    if(i>=CR.seq.length){crFinish();return;}CR.i=i;CR.lastS=null;CR.end=Date.now()+(CR.seq[i].d-over)*1000;crCue(CR.seq[i]);crDraw();return;}
+  const s=Math.ceil(l);if(s<=3&&s>=1&&s!==CR.lastS&&CR.seq[CR.i].d>3){CR.lastS=s;crBeep(784,0.12);}
+  const n=$('crn');if(n)n.textContent=mmss(l);}
+function crFinish(){clearInterval(CR.iv);CR.iv=0;CR.end=0;CR.left=0;CR.done=true;crCue(null);try{CR.wl&&CR.wl.release();}catch(e){}CR.wl=null;crDraw();}
+function crStop(){clearInterval(CR.iv);CR.iv=0;CR.end=0;CR.left=0;CR.seq=[];CR.done=false;try{CR.wl&&CR.wl.release();}catch(e){}CR.wl=null;try{if(navigator.audioSession)navigator.audioSession.type='auto';}catch(e){}const o=$('crun');if(o)o.remove();render();}
+function crNote(){const r=CR.r,steps=r.steps.filter(s=>s.k!=='Repos'&&Number(s.d)>0).length||1,tours=Math.max(1,Number(r.tours)||1);
+  const toursFaits=Math.min(tours,Math.floor(CR.efforts/steps)),kgs=[...new Set(r.steps.filter(s=>s.k!=='Repos').map(s=>s.kg))];
+  D.seance.chr=(D.seance.chr||[]).concat([{nom:r.nom||'Chrono doigts',desc:chrDesc(r),tours:toursFaits,toursPrevus:tours,kg:kgs.length===1&&kgs[0]!=null?kgs[0]:'',eff:Number(r.steps.find(s=>s.k!=='Repos')?.d)||'',fait:toursFaits+' tour'+(toursFaits>1?'s':'')+' sur '+tours}]);persist();crStop();say('Noté dans la séance. Il partira avec le compte rendu.','ok');}
+function crDraw(){let o=$('crun');if(!o){o=document.createElement('div');o.id='crun';document.body.appendChild(o);}
+  if(CR.done){const r=CR.r,steps=r.steps.filter(s=>s.k!=='Repos'&&Number(s.d)>0).length||1;
+    o.className='rep';o.innerHTML='<div class="crtop"><span>'+esc(r.nom||'')+'</span></div><div class="crmain"><div class="crlbl">Terminé</div><div class="crsub">'+CR.efforts+' effort'+(CR.efforts>1?'s':'')+' sur '+steps*Math.max(1,Number(r.tours)||1)+'</div></div>'+
+    '<div class="crbtns col"><button type="button" data-cr="note">Noter dans la séance</button><button type="button" data-cr="stop" class="ghost">Fermer sans noter</button></div>';return;}
+  const x=CR.seq[CR.i],nx=CR.seq[CR.i+1],run=!!CR.end,nT=Math.max(1,Number(CR.r.tours)||1);
+  o.className=x.k==='Repos'?'rep':x.k==='Prêt'?'prep':'eff';
+  o.innerHTML='<div class="crtop"><span>'+(x.k==='Prêt'?esc(CR.r.nom||''):'Tour '+x.tour+'/'+nT+(x.i>=0?' · étape '+(x.i+1)+'/'+CR.r.steps.length:' · entre les tours'))+'</span><button type="button" data-cr="stop">Arrêter</button></div>'+
+  '<div class="crmain"><div class="crlbl">'+(x.k==='Prêt'?'En place':esc(stLbl(x)))+'</div><div class="crn" id="crn">'+mmss(crLeft())+'</div>'+
+  (x.k==='Effort'?'<div class="crsub">'+esc([kgTxt(x.kg),String(x.note||'').trim()].filter(Boolean).join(' · '))+'</div>':'')+
+  (!run?'<div class="crsub">En pause</div>':'')+
+  (nx?'<div class="crnext">Ensuite : '+esc(stLbl(nx)+' '+nx.d+' s'+(nx.k==='Effort'&&kgTxt(nx.kg)?' · '+kgTxt(nx.kg):''))+'</div>':'<div class="crnext">Dernière étape</div>')+'</div>'+
+  '<div class="crbtns"><button type="button" data-cr="prev"'+(CR.i?'':' disabled')+'>‹ Précédent</button><button type="button" data-cr="pause" class="big">'+(run?'Pause':'Reprendre')+'</button><button type="button" data-cr="next">Suivant ›</button></div>';}
+function crCmd(c){if(c==='stop')return crStop();if(c==='note')return crNote();
+  if(c==='pause'){if(CR.end){CR.left=crLeft();CR.end=0;try{CR.wl&&CR.wl.release();}catch(e){}CR.wl=null;}else{CR.end=Date.now()+CR.left*1000;CR.left=0;crWake();}crDraw();return;}
+  if(c==='next'){if(CR.seq[CR.i]?.k==='Effort')CR.efforts++;crGo(CR.i+1);return;}
+  if(c==='prev'){if(CR.seq[CR.i-1]?.k==='Effort')CR.efforts=Math.max(0,CR.efforts-1);crGo(Math.max(0,CR.i-1));}}
+function chrCmd(b){const L=CHRR.chr;
+  if(b.dataset.chrsel!=null){chrSel=Number(b.dataset.chrsel);chrDel=false;save('coach:chrsel',chrSel);render();return;}
+  const c=b.dataset.chr,r=L[chrSel];
+  if(c==='new'){L.push({nom:'Nouvelle suite',tours:1,reposT:60,steps:[{k:'Effort',d:10,main:'Droite',kg:'',note:''},{k:'Repos',d:20}]});chrSel=L.length-1;save('coach:chrsel',chrSel);}
+  else if(c==='add'&&r){const last=r.steps.at(-1);r.steps.push(last?{...last}:{k:'Effort',d:10,main:'Droite',kg:'',note:''});}
+  else if(c==='del'&&r){if(!chrDel){chrDel=true;render();return;}L.splice(chrSel,1);if(!L.length)L.push(CHR_DEF());chrSel=0;save('coach:chrsel',0);}
+  else if(c==='go'){crStart();return;}
+  else if(b.dataset.chrdup!=null&&r){const j=Number(b.dataset.chrdup);r.steps.splice(j+1,0,{...r.steps[j]});}
+  else if(b.dataset.chrrm!=null&&r){r.steps.splice(Number(b.dataset.chrrm),1);}
+  else if(b.dataset.chrup!=null&&r){const j=Number(b.dataset.chrup);[r.steps[j-1],r.steps[j]]=[r.steps[j],r.steps[j-1]];}
+  else if(b.dataset.chrun!=null){(D.seance.chr||[]).splice(Number(b.dataset.chrun),1);persist();}
+  chrDel=false;saveChr();render();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CR.seq.length&&!CR.done){crTick();if(CR.end)crWake();}});
+
 const MOBX=['Hanches','Épaules','Chevilles','Ischios','Dos','Poignets et doigts'];
 function mobTxt(s){const a=s.mob||[];return a.length||s.mobMin||String(s.mobNote||'').trim()?(a.join(', ')||'mobilité')+(s.mobMin?' ('+s.mobMin+' min)':'')+(String(s.mobNote||'').trim()?' : '+s.mobNote.trim():''):'';}
 const ECHX=['Mobilité','Épaules','Doigts (suspensions)','Blocs faciles','Traversées','Gainage','Montée progressive'];
@@ -1105,7 +1213,8 @@ function blocTxt(b){return (b.nom||'Problème sans nom')+(cotOf(b)?' '+cotOf(b):
 function gainList(){const g=D.seance.gain,out=[];
   const f=(k,ex,unit)=>{const x=g[k];if(x&&(x.s||x.r))out.push({ex,s:x.s||'',r:x.r?(unit==='s'?x.r+' s':x.r):'',kg:'',v:''});};
   f('rel','Relevés de jambes en suspension','reps');f('fl','Front lever groupé','s');f('pomp','Pompes','reps');
-  const b=g.bas;if(b&&(b.kg||b.s||b.r))out.push({ex:'Bloc à soulever',s:b.s||'',r:b.r?b.r+' s':'',kg:b.kg||'',v:b.v||''});return out;}
+  const b=g.bas;if(b&&(b.kg||b.s||b.r))out.push({ex:'Bloc à soulever',s:b.s||'',r:b.r?b.r+' s':'',kg:b.kg||'',v:b.v||''});
+  (D.seance.chr||[]).forEach(x=>out.push({ex:'Chrono doigts : '+x.nom,s:x.tours,r:x.eff?x.eff+' s':'',kg:x.kg??'',v:x.desc+' ('+x.fait+')'}));return out;}
 
 // ---------- blocs en cours ----------
 const listRow=(x,statut,last,seances,note)=>[x.date,txt(x.lieu),txt(x.nom),txt(x.cot||''),txt(x.pl||''),txt(x.styles||''),statut,last||'',seances===''?'':Number(seances),note];
