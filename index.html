@@ -971,7 +971,7 @@ function planGrimpeProgram(){
   const steps=coachSteps(p),parsed=splitSteps(p.cont);
   return '<section class="card"><details class="capd" data-capd="grimpe-program"'+(capOpen['grimpe-program']?' open':'')+'><summary><h3>Programme du coach</h3></summary>'+
     (parsed.steps.length&&parsed.pre?'<p class="hint" style="white-space:pre-line">'+esc(parsed.pre)+'</p>':'')+
-    steps.map((st,i)=>'<div class="step" id="grimpe-step-'+i+'"><b>'+esc(st.n+'. '+st.title)+'</b><p class="hint" style="white-space:pre-line">'+esc(planBody(st))+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</div>').join('')+'</details></section>';
+    steps.map((st,i)=>'<div class="step" id="grimpe-step-'+i+'"><b>'+esc(st.n+'. '+st.title)+'</b><p class="hint" style="white-space:pre-line">'+esc(st.body)+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</div>').join('')+'</details></section>';
 }
 function planGrimpeFollow(){
   const p=curPlan();if(!p?.cont)return '';
@@ -984,8 +984,8 @@ function planGrimpeFollow(){
 function planGrimpeRefresh(){const el=$('grimpe-follow');if(el){const html=planGrimpeFollow();if(html)el.outerHTML=html;}}
 function planGrimpeReport(st,i){
   const e=planGrimpeEntry(st,i);if(!e)return '';
-  return st.n+'. '+st.title+' : comparaison indicative, '+planGrimpeLabel(e)+' ; prévu : '+st.body+
-    (e.groups.length?' ; correspondances : '+e.groups.map(g=>g.source+' ['+g.indices.length+'/'+g.n+(g.indices.length?' : '+g.indices.map(k=>blocTxt(D.seance.blocs[k])).join(' / '):'')+']').join(' ; '):'')+
+  return st.n+'. '+st.title+' : comparaison indicative, '+planGrimpeLabel(e)+
+    (e.groups.length?' ; correspondances : '+e.groups.map(g=>g.source+' ['+g.indices.length+'/'+g.n+(g.indices.length?' : '+g.indices.map(k=>{const b=D.seance.blocs[k];return (b.nom||'Bloc '+(k+1))+(b.cot?' '+b.cot:'');}).join(' / '):'')+']').join(' ; '):'')+
     ' ; ordre réel et consignes non mesurables non vérifiés';
 }
 
