@@ -789,7 +789,7 @@ function planExercise(text){
       if(k==='series')p.series=planNumber(v);else if(k==='repetitions'||k==='reps')p.reps=planNumber(v);else if(k==='duree')p.d=planTime(v);else if(k==='repos')p.rest=planTime(v);else if(k==='charge')p.kg=planNumber(v.replace(/\s*kg$/i,''));else if(k==='facultatif')p.optional=/^(oui|true|1)$/i.test(v);}
   }else{
     const m=source.match(/^(.+?)\s*[:–—-]?\s+(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(répétitions?|rép\.?|reps?|s|sec|min)\s*$/i),t=source.match(/^(.+?)\s*[:–—-]?\s+(\d+(?:[.,]\d+)?)\s*(s|sec|min)\s*$/i),q=source.match(/^(.+?)\s*[:–—-]?\s+(\d+)\s*(répétitions?|rép\.?|reps?)\s*$/i);
-    const safe=!/[;,/()]|\bou\b|\bà\b|\bentre\b|\bmax\b|\brepos\b/i.test(source);
+    const safe=!/[;,/()]|\bou\b|\bà\b|\bentre\b|\bmax\b|\brepos\b|\bsi\b|\bsinon\b|\bpas de\b|\bne pas\b|\bau plus\b/i.test(source);
     if(safe&&m&&!/\d/.test(m[1])){p.name=m[1].trim();p.series=Number(m[2]);if(/^r/i.test(m[4]))p.reps=Number(m[3]);else p.d=planTime(m[3]+m[4]);}
     else if(safe&&t&&!/\d/.test(t[1])){p.name=t[1].trim();p.d=planTime(t[2]+t[3]);}
     else if(safe&&q&&!/\d/.test(q[1])){p.name=q[1].trim();p.reps=Number(q[2]);}
@@ -803,6 +803,7 @@ function planLegacyExercises(st){let body=String(st.body||st.title||'').trim(),i
 const PLAN_COUNT_FIELDS=[['blocks','Blocs / problèmes'],['passes','Passages au total'],['attempts','Essais au total'],['clean','Passages propres']];
 const planCountTarget=(p,k)=>p[k]??'';
 const planCountActual=(p,row,k)=>row.actual?.[k]??'';
+const planClimbText=/\b(?:blocs?|problèmes?|moonboard|spray\s*wall|kilter|tension\s*board|grimpe|désescalade|petits pieds|volume technique|répétition propre|lecture)\b/i;
 const planCondition=/\b(?:si|sinon|seulement si|à condition|en cas)\b/i;
 const planRestriction=/^(?:pas de|aucun[e]?|arrêt|stop|fin à|rien à|ne pas|consigne|compte rendu|si |gêne|douleur|main gauche|main droite|index|petit doigt|annulaire)/i;
 const planBudget=st=>{const m=st.title.match(/(\d+)\s*min\b/i);return m?Number(m[1]):'';};
@@ -817,7 +818,7 @@ function planClimb(source,name=source){
   if(p.blocks&&each&&!/\bmax\b/i.test(each[0]))p.passes=p.blocks*number(each[1].toLowerCase());
   const rest=source.match(/\b(\d+)\s*(min|s|sec)\s+de repos\b/i);if(rest)p.rest=planTime(rest[1]+rest[2]);
   const caps=[...source.matchAll(/\b(\d+)\s+essais?\s+(?:au plus|maximum|max)\b/gi)];
-  const cap=caps.find(m=>!/^(?:\s+au total)?\s+par (?:bloc|problème)/i.test(source.slice(m.index+m[0].length)));if(cap)p.attemptCap=Number(cap[1]);
+  const cap=caps.find(m=>!/^(?:\s+au total)?\s+par (?:bloc|problème)/i.test(source.slice(m.index+m[0].length))&&(/au plus/i.test(m[0])||/^\s+(?:au total|sur la séance)/i.test(source.slice(m.index+m[0].length))));if(cap)p.attemptCap=Number(cap[1]);
   const per=source.match(/\b(\d+)\s+(essais?|passages?)\s+(?:max(?:imum)?|au plus)(?:\s+au total)?\s+par (?:bloc|problème)/i);if(per)p.perCap=per[1]+' '+per[2];
   return p;
 }
@@ -831,17 +832,20 @@ function planStrength(st,body){
   const names='(?:relevés? de jambes(?: en suspension)?(?: lents?)?|front lever(?: groupé)?|pompes|tractions(?: lestées)?|suspensions?|gainage)';
   const dose='(\\d+)\\s*[x×]\\s*(\\d+)(?:\\s*(sec|min|s|répétitions?|rép\\.?)\\b)?';
   const re=new RegExp('('+names+')\\s+'+dose,'gi'),matches=[...body.matchAll(re)];
-  if(!matches.length)return null;
+  if(!matches.length||matches.some(m=>/\b(?:pas de|aucune?|évite(?:r)? les?|ne pas faire de)\s*$/i.test(body.slice(Math.max(0,m.index-28),m.index))))return null;
   const alt=/en alternance avec/i.test(body),conditional=/\bseulement si\b/i.test(body),otherCondition=planCondition.test(body);
   const rest=body.match(/(\d+)\s*(s|sec|min)\s+entre chaque exercice/i);
   const group=alt&&matches.length>=2&&/en alternance avec/i.test(body.slice(matches[0].index+matches[0][0].length,matches[1].index));
   if(alt&&!group)return null;
-  let variants=null,condition='';
+  let variants=null,condition='',conditionalEnd=0;
   if(conditional&&group){
     const tail=body.slice(matches[1].index+matches[1][0].length),cond=tail.match(new RegExp('^\\s*seulement si\\s+(.+?),\\s*sinon\\s+'+dose+'\\s+et\\s+'+dose,'i'));
     if(!cond)return null;
-    condition=cond[1];variants=[{series:Number(cond[2]),value:Number(cond[3]),unit:cond[4]||''},{series:Number(cond[5]),value:Number(cond[6]),unit:cond[7]||''}];
+    conditionalEnd=matches[1].index+matches[1][0].length+cond[0].length;condition=cond[1];variants=[{series:Number(cond[2]),value:Number(cond[3]),unit:cond[4]||''},{series:Number(cond[5]),value:Number(cond[6]),unit:cond[7]||''}];
   }else if(otherCondition)return null;
+  // Une prescription supplémentaire non reconnue doit rester à valider manuellement, pas disparaître.
+  const ranges=matches.map(m=>[m.index,m.index+m[0].length]);if(conditionalEnd)ranges.push([matches[1].index+matches[1][0].length,conditionalEnd]);
+  if([...body.matchAll(/\b\d+\s*[x×]\s*\d+/gi)].some(m=>!ranges.some(([a,b])=>m.index>=a&&m.index+m[0].length<=b)))return null;
   const makeDose=(series,value,unit)=>({series:Number(series),reps:/^(s|sec|min)$/i.test(unit||'')?'':Number(value),d:/^(s|sec|min)$/i.test(unit||'')?planTime(value+unit):''});
   return matches.map((m,i)=>{
     const p={...planBase(m[1].replace(/^./,c=>c.toUpperCase()),m[0],'strength'),...makeDose(m[2],m[3],m[4])};
@@ -854,7 +858,8 @@ function planParsed(st){
   if(/\|(?:\s*[^|\n]+=[^|\n]+)|\n\s*[-•*]\s+/i.test(body)||/^[-•*]\s+/.test(body))return planLegacyExercises(st).map(p=>({...p,kind:p.d!==''||p.reps!==''||p.series!==''?'strength':'free'}));
   if(planZone(st)==='echx'){const warm=planWarm(st,body);if(warm)return warm;}
   if(planZone(st)==='renfo'){const strength=planStrength(st,body);if(strength)return strength;}
-  if(planZone(st)==='blocs'){const p=planClimb(body,st.title.replace(/\s+\d+\s*min\b/i,''));if(planCondition.test(planFirstSentence(body))||planCondition.test(st.title)){delete p.blocks;delete p.passes;p.conditional=true;}return [p];}
+  if(planZone(st)==='blocs'&&planClimbText.test(st.title+' '+body)){const p=planClimb(body,st.title.replace(/\s+\d+\s*min\b/i,''));if(planCondition.test(planFirstSentence(body))||planCondition.test(st.title)){delete p.blocks;delete p.passes;p.conditional=true;}return [p];}
+  if(planCondition.test(body)||planRestriction.test(body)||planBudget(st)!==''&&body===st.body&&body===st.title)return [planBase(st.title,body)];
   return planLegacyExercises(st).map(p=>({...p,kind:p.d!==''||p.reps!==''||p.series!==''?'strength':'free'}));
 }
 function planExercises(st){
@@ -864,10 +869,10 @@ function planExercises(st){
 const planVariantNeeded=st=>planExercises(st).some(p=>p.variants)&&!planRecord(st)?.variant;
 function planChoose(i,v){
   const st=coachSteps()[i];if(!st||!['base','progression'].includes(v)||!planExercises(st).some(p=>p.variants))return;
-  const r=planRecord(st,true);if(Object.values(r.rows).some(x=>x.choice||x.chrono?.length)){say('Variante déjà utilisée : adapte les quantités exercice par exercice.','info');return;}
+  const r=planRecord(st,true);if(r.variant&&Object.values(r.rows).some(x=>x.choice||x.chrono?.length)){say('Variante déjà utilisée : adapte les quantités exercice par exercice.','info');return;}
   r.variant=v;planSync(st);persist();render();
 }
-function planCountDiff(p,row){return PLAN_COUNT_FIELDS.some(([k])=>planCountTarget(p,k)!==''&&planCountActual(p,row,k)!==''&&!planEqual(planCountTarget(p,k),planCountActual(p,row,k)));}
+function planCountDiff(p,row){return !!(p.attemptCap&&Number(planCountActual(p,row,'attempts'))>p.attemptCap)||PLAN_COUNT_FIELDS.some(([k])=>planCountTarget(p,k)!==''&&planCountActual(p,row,k)!==''&&!planEqual(planCountTarget(p,k),planCountActual(p,row,k)));}
 function planCountReport(p,row){return PLAN_COUNT_FIELDS.map(([k,label])=>{const a=planCountActual(p,row,k),t=planCountTarget(p,k);return a!==''?label+' : '+a+(t!==''?' / prévu '+t:''):'';}).filter(Boolean).join(' · ');}
 
 function coachSteps(p=curPlan()){if(!p?.cont)return [];const {steps}=splitSteps(p.cont);return steps.length?steps:[{n:'1',title:'Programme du coach',body:p.cont}];}
@@ -887,20 +892,20 @@ function planDose(a){return [a.series!==''?a.series+' série(s)':'',a.reps!==''?
 function planProgress(st,i){const ps=planExercises(st),r=planRecord(st),required=ps.filter(x=>!x.optional).length,done=ps.filter((p,j)=>!p.optional&&planRowStatus(p,r?.rows[j]||{})==='Fait').length;return (planBlockStatus(st,i)||'À faire')+' · '+done+'/'+required+' obligatoires faits';}
 function planVariantHtml(st,i,ps,r){
   const p=ps.find(x=>x.variants);if(!p)return '';
-  const locked=Object.values(r?.rows||{}).some(x=>x.choice||x.chrono?.length);
+  const locked=!!r?.variant&&Object.values(r?.rows||{}).some(x=>x.choice||x.chrono?.length);
   return '<div class="plan-status"><h3>Variante prévue</h3><p class="hint">Progression uniquement si : '+esc(p.condition)+'. Choisis la variante applicable avant de lancer.</p><div class="chips">'+[['base','Sinon : variante de base'],['progression','Condition remplie : progression']].map(([v,l])=>'<button type="button" class="chip" data-planvariant="'+i+':'+v+'" aria-pressed="'+(r?.variant===v)+'"'+(locked?' disabled':'')+'>'+l+'</button>').join('')+'</div></div>';
 }
 function planCounterHtml(p,row,attrs){
-  return '<div class="plan-actual"><p class="hint">Compteurs réalisés (à renseigner, jamais validés automatiquement)</p>'+PLAN_COUNT_FIELDS.map(([k,label])=>{
+  return '<div class="plan-actual"><p class="hint">Compteurs réalisés (Fait confirme les quantités prévues laissées vides)</p>'+PLAN_COUNT_FIELDS.map(([k,label])=>{
     const target=planCountTarget(p,k),actual=planCountActual(p,row,k);
     return '<label class="l">'+label+(target!==''?' · prévu : '+target:'')+'</label><div class="num"><button type="button"'+attrs+' data-planadjust="'+k+':-1" aria-label="moins">−</button><input type="number" min="0" step="1" inputmode="numeric"'+attrs+' data-planfield="'+k+'" value="'+esc(actual)+'" placeholder="0"><button type="button"'+attrs+' data-planadjust="'+k+':1" aria-label="plus">+</button></div>';
-  }).join('')+(p.rest?'<p class="hint">Repos prévu : '+esc(p.rest)+' s</p>':'')+(p.attemptCap?'<p class="hint">Plafond indiqué : '+p.attemptCap+' essais (pas une cible).</p>':'')+(p.perCap?'<p class="hint">Maximum par problème : '+esc(p.perCap)+'.</p>':'')+(p.conditional?'<p class="hint">Consigne conditionnelle : confirme la variante réalisée et note ton choix.</p>':'')+'</div>';
+  }).join('')+(p.rest?'<p class="hint">Repos prévu : '+esc(p.rest)+' s</p><button type="button" class="x"'+attrs+' data-planrest="1">Démarrer le minuteur de repos</button>':'')+(p.attemptCap?'<p class="hint">Plafond indiqué : '+p.attemptCap+' essais (pas une cible).</p>':'')+(p.perCap?'<p class="hint">Maximum par problème : '+esc(p.perCap)+'.</p>':'')+(p.conditional?'<p class="hint">Consigne conditionnelle : confirme la variante réalisée et note ton choix.</p>':'')+'</div>';
 }
-function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';return '<section class="card"><details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
+function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';return '<section class="card"><h3>Ordre du programme</h3>'+coachSteps().map((st,i)=>'<div class="row g" style="margin:6px 0"><button type="button" class="x" data-planjump="'+i+'">'+esc(st.n+'. '+st.title)+'</button><span class="hint">'+esc(planBlockStatus(st,i)||'À faire')+'</span></div>').join('')+'<details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
 function planRunnable(p,row){const a=planActual(p,row);return p.kind!=='climb'&&(p.kind==='strength'||a.d!==''||a.reps!==''||a.series!=='');}
 
 function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
-  return '<div class="bloc plan-coach"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+(planBudget(st)!==''?'<p class="hint">Durée prévue du bloc : '+planBudget(st)+' min (pas un chrono d’effort).</p>':'')+
+  return '<div class="bloc plan-coach" id="coach-step-'+i+'"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+(planBudget(st)!==''?'<p class="hint">Durée prévue du bloc : '+planBudget(st)+' min (pas un chrono d’effort).</p>':'')+
   '<details open><summary>Consigne originale</summary><p class="hint">'+esc(st.body)+'</p></details>'+planVariantHtml(st,i,ps,r)+
   (r?'':planLegacy(st,i).st?'<p class="hint">Ancien bilan : '+esc(planLegacy(st,i).st)+'. Le détail n’a pas été renseigné.</p>':'')+
   ps.map((p,j)=>{const row=r?.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row),attrs=' data-planitem="'+i+':'+j+'"';
@@ -918,7 +923,7 @@ function planCards(zone,steps=coachSteps()){return steps.map((st,i)=>({st,i})).f
 function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(!p)return;
   const row=planRow(st,j,true);
   if(PLAN_COUNT_FIELDS.some(x=>x[0]===field)&&value!==''&&(!Number.isInteger(value)||value<0))return;
-  if(field==='status'){if(value==='Fait'&&planVariantNeeded(st)&&p.variants){say('Choisis la variante applicable avant de valider.','info');return;}row.choice=value;if(value==='Pas fait'||value==='Fait'){delete row.chrono;delete row.timedDiff;}}
+  if(field==='status'){if(value==='Fait'&&planVariantNeeded(st)&&p.variants){say('Choisis la variante applicable avant de valider.','info');return;}row.choice=value;if(value==='Fait'&&p.kind==='climb'){row.actual=row.actual||{};for(const [k] of PLAN_COUNT_FIELDS)if(planCountTarget(p,k)!==''&&planCountActual(p,row,k)==='')row.actual[k]=planCountTarget(p,k);}if(row.chrono?.length)row.manualCorrection=true;delete row.doneSets;delete row.timedDiff;}
   else if(field==='note')row.note=value;
   else if(field==='name'||PLAN_FIELDS.some(x=>x[0]===field)||PLAN_COUNT_FIELDS.some(x=>x[0]===field)){row.actual=row.actual||{};row.actual[field]=value;}
   planSync(st);persist();
@@ -929,27 +934,32 @@ function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').spl
 function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?{}:planLegacy(st,i),status=i<0?'':planBlockStatus(st,i);
   return st.n+'. '+st.title+' : '+(status?status.toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+(r?.variant?' ; variante : '+r.variant:'')+
     (r?' — '+(r.exercises?r.exercises.map(p=>p.variants&&r.variant?{...p,...p.variants[r.variant]}:p):planLegacyExercises(st)).map((p,j)=>{const row=r.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row);
-      return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(planCountReport(p,row)?' ; '+planCountReport(p,row):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; chrono : '+row.chrono.join(', '):'')+']';}).join(' / '):'');}
+      return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(planCountReport(p,row)?' ; '+planCountReport(p,row):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; '+(row.manualCorrection?'trace chrono (statut corrigé manuellement) : ':'chrono : ')+row.chrono.join(', '):'')+']';}).join(' / '):'');}
+const planSeries=(p,row)=>{const n=planActual(p,row).series;return n===''?1:Number(n);};
+const planRemaining=(p,row)=>!planRowStatus(p,row)||!!(row.doneSets&&row.doneSets<planSeries(p,row)&&!row.manualCorrection);
 function planStart(i,only=null){
-  const st=coachSteps()[i];if(!st)return;if(planVariantNeeded(st)){say('Choisis d’abord la variante applicable.','info');return;}const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>planRunnable(p,planRow(st,j))&&(only==null?!p.optional&&!planRowStatus(p,planRow(st,j)):j===only));
+  const st=coachSteps()[i];if(!st)return;if(planVariantNeeded(st)){say('Choisis d’abord la variante applicable.','info');return;}const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>{const row=planRow(st,j);return only==null?planRunnable(p,row)&&!p.optional&&planRemaining(p,row):j===only&&p.kind!=='climb';});
   if(!selected.length){say('Aucun exercice obligatoire restant à lancer. Tu peux relancer un exercice séparément.','info');return;}
   const units=[];for(const {p,j} of selected){const a=planActual(p,planRow(st,j)),n=a.series===''?1:Number(a.series),d=a.d===''?0:Number(a.d),reps=a.reps===''?0:Number(a.reps),rest=a.rest===''?0:Number(a.rest);
     if(!Number.isInteger(n)||n<1||n>100||!Number.isFinite(d)||d<0||!Number.isInteger(reps)||reps<0||!Number.isFinite(rest)||rest<0||a.d!==''&&d===0||a.reps!==''&&reps===0){say('Vérifie les séries, répétitions, durées et repos avant le chrono.','err');return;}
-    units.push({p,j,a,n,d,reps,rest});}
+    const row=planRow(st,j),done=Number(row.doneSets)||0,start=!row.manualCorrection&&done>0&&done<n?done+1:1;units.push({p,j,a,n,d,reps,rest,start});}
   const effort=(u,k)=>({k:'Effort',ex:u.a.name||u.p.name,cat:'Autre',m:u.reps?'Répétitions':'Durée',reps:u.reps,d:u.d,mode:u.d>0&&!u.reps?'Automatique':'Manuel',kg:u.a.kg,note:u.p.source,planJ:u.j,planSet:k,planCount:u.n});
   const pause=u=>({k:'Repos',mode:'Automatique',d:u.rest,planJ:u.j,planRest:true});
   for(let z=0;z<units.length;){const u=units[z],group=u.p.group?units.slice(z).filter(x=>x.p.group===u.p.group):[u];if(group.length>1){
-      const sequence=[];for(let k=1;k<=Math.max(...group.map(x=>x.n));k++)for(const g of group)if(k<=g.n)sequence.push({g,k});
+      const sequence=[];for(let k=1;k<=Math.max(...group.map(x=>x.n));k++)for(const g of group)if(k>=g.start&&k<=g.n)sequence.push({g,k});
       sequence.forEach(({g,k},idx)=>{steps.push(effort(g,k));if(g.rest&&(idx<sequence.length-1||z+group.length<units.length))steps.push(pause(g));});z+=group.length;
-    }else{for(let k=1;k<=u.n;k++){steps.push(effort(u,k));if(k<u.n&&u.rest>0)steps.push(pause(u));}z++;}}
+    }else{for(let k=u.start;k<=u.n;k++){steps.push(effort(u,k));if(k<u.n&&u.rest>0)steps.push(pause(u));}z++;}}
 
   crStart({nom:st.title,tours:1,reposT:0,steps},true,planZone(st),{day,st,i});}
 function planAdvance(x,early=false){const run=CR.planRun;if(!run||day!==run.day||x.planJ==null)return;const st=run.st;
   const row=planRow(st,x.planJ,true);
-  if(x.k==='Effort'&&x.planSet===1){row.chrono=[];row.timedDiff=false;}
-  const elapsed=x.d?Math.max(0,Math.min(x.d,Math.round(x.d-Math.max(0,crLeft())))):null;
-  if(early&&x.d&&elapsed<x.d){row.timedDiff=true;(row.chrono??=[]).push((x.planRest?'Repos':'Série '+x.planSet)+' : '+elapsed+'/'+x.d+' s');}
-  if(x.k==='Effort'){(row.chrono??=[]).push('Série '+x.planSet+'/'+x.planCount+(x.d&&!early?' · '+x.d+' s':''));row.choice=x.planSet===x.planCount?'Fait':'Modifié';}planSync(st);persist();}
+  if(x.k==='Effort'&&x.planSet===1){row.chrono=[];row.timedDiff=false;delete row.manualCorrection;}
+  const elapsed=x.d?(early?Math.max(0,Math.min(x.d,Math.round(x.d-Math.max(0,crLeft())))):x.d):null;
+  if(early&&x.d&&elapsed<x.d)row.timedDiff=true;
+  if(x.k==='Repos'){(row.chrono??=[]).push('Repos : '+elapsed+(elapsed!==x.d?'/'+x.d:'')+' s');}
+  if(x.k==='Effort'){const p=planExercises(st)[x.planJ];if(p&&planChanged(p,row))row.timedDiff=true;
+    (row.chrono??=[]).push('Série '+x.planSet+'/'+x.planCount+(x.reps?' · '+x.reps+' rép. confirmées':'')+(x.d?' · '+elapsed+(elapsed!==x.d?'/'+x.d:'')+' s':'')+(x.kg!==''&&x.kg!=null?' · '+x.kg+' kg':''));
+    row.doneSets=x.planSet;row.choice=x.planSet===x.planCount?'Fait':'Modifié';}planSync(st);persist();}
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
   h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
@@ -1183,6 +1193,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
+  if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z==='echx')capOpen.echx=true;if(z==='blocs')capOpen.grimpeBlocs=true;const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$('coach-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
+  if(b.dataset.planrest){const [i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){const sec=Number(planActual(p,planRow(st,j)).rest);if(Number.isFinite(sec)&&sec>0&&sec<=5940){TM.end=0;TM.left=0;clearInterval(TM.iv);TM.iv=0;TM.dur=sec;localStorage.setItem('coach:timer',sec);capOpen.timer=true;tmCmd('go');$('tmd')?.scrollIntoView({block:'center',behavior:'smooth'});}else say('Renseigne une durée de repos valide.','err');}return;}
   if(b.dataset.planvariant){const [i,v]=b.dataset.planvariant.split(':');planChoose(Number(i),v);return;}
   if(b.dataset.planadjust){const [k,d]=b.dataset.planadjust.split(':'),[i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){planWrite(b,k,Math.max(0,Number(planCountActual(p,planRow(st,j),k)||0)+Number(d)));render();}return;}
   if(b.dataset.planstatus){planWrite(b,'status',b.dataset.planstatus);render();return;}
