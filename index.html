@@ -879,48 +879,70 @@ function planRecord(st,create=false){let records=D.seance.planExec||[];let r=rec
 function planRow(st,j,create=false){const r=planRecord(st,create);if(!r)return {};if(create&&!r.rows[j])r.rows[j]={};return r.rows[j]||{};}
 function planActual(p,row){const a={};for(const k of ['name',...PLAN_FIELDS.map(x=>x[0])])a[k]=Object.prototype.hasOwnProperty.call(row.actual||{},k)?row.actual[k]:p[k];return a;}
 const planEqual=(a,b)=>String(a??'').trim()===String(b??'').trim();
-function planChanged(p,row){const a=planActual(p,row);return ['name',...PLAN_FIELDS.map(x=>x[0])].some(k=>!planEqual(a[k],p[k]));}
+function planChanged(p,row){const a=planActual(p,row);return ['name',...PLAN_FIELDS.map(x=>x[0])].some(k=>!planEqual(a[k],p[k]))||planCountDiff(p,row);}
 function planRowStatus(p,row){if(row.choice==='Pas fait')return 'Pas fait';if(row.choice==='Modifié'||row.choice==='Fait'&&(planChanged(p,row)||row.timedDiff))return 'Modifié';return row.choice==='Fait'?'Fait':'';}
 function planBlockStatus(st,i){const ps=planExercises(st),required=ps.map((p,j)=>({p,j})).filter(x=>!x.p.optional),r=planRecord(st);if(!required.length)return 'Fait';if(!r)return planLegacy(st,i).st||'';
   const states=required.map(({p,j})=>planRowStatus(p,r.rows[j]||{}));if(states.every(x=>x==='Fait'))return 'Fait';if(states.every(x=>x==='Pas fait'))return 'Pas fait';if(states.some(x=>x==='Modifié'))return 'Modifié';if(states.some(Boolean))return 'Partiel';return '';}
 function planDose(a){return [a.series!==''?a.series+' série(s)':'',a.reps!==''?a.reps+' rép.':'',a.d!==''?a.d+' s':'',a.kg!==''?a.kg+' kg':'',a.rest!==''?'repos '+a.rest+' s':''].filter(Boolean).join(' · ');}
 function planProgress(st,i){const ps=planExercises(st),r=planRecord(st),required=ps.filter(x=>!x.optional).length,done=ps.filter((p,j)=>!p.optional&&planRowStatus(p,r?.rows[j]||{})==='Fait').length;return (planBlockStatus(st,i)||'À faire')+' · '+done+'/'+required+' obligatoires faits';}
+function planVariantHtml(st,i,ps,r){
+  const p=ps.find(x=>x.variants);if(!p)return '';
+  const locked=Object.values(r?.rows||{}).some(x=>x.choice||x.chrono?.length);
+  return '<div class="plan-status"><h3>Variante prévue</h3><p class="hint">Progression uniquement si : '+esc(p.condition)+'. Choisis la variante applicable avant de lancer.</p><div class="chips">'+[['base','Sinon : variante de base'],['progression','Condition remplie : progression']].map(([v,l])=>'<button type="button" class="chip" data-planvariant="'+i+':'+v+'" aria-pressed="'+(r?.variant===v)+'"'+(locked?' disabled':'')+'>'+l+'</button>').join('')+'</div></div>';
+}
+function planCounterHtml(p,row,attrs){
+  return '<div class="plan-actual"><p class="hint">Compteurs réalisés (à renseigner, jamais validés automatiquement)</p>'+PLAN_COUNT_FIELDS.map(([k,label])=>{
+    const target=planCountTarget(p,k),actual=planCountActual(p,row,k);
+    return '<label class="l">'+label+(target!==''?' · prévu : '+target:'')+'</label><div class="num"><button type="button"'+attrs+' data-planadjust="'+k+':-1" aria-label="moins">−</button><input type="number" min="0" step="1" inputmode="numeric"'+attrs+' data-planfield="'+k+'" value="'+esc(actual)+'" placeholder="0"><button type="button"'+attrs+' data-planadjust="'+k+':1" aria-label="plus">+</button></div>';
+  }).join('')+(p.rest?'<p class="hint">Repos prévu : '+esc(p.rest)+' s</p>':'')+(p.attemptCap?'<p class="hint">Plafond indiqué : '+p.attemptCap+' essais (pas une cible).</p>':'')+(p.perCap?'<p class="hint">Maximum par problème : '+esc(p.perCap)+'.</p>':'')+(p.conditional?'<p class="hint">Consigne conditionnelle : confirme la variante réalisée et note ton choix.</p>':'')+'</div>';
+}
+function planGlobalCard(){const t=curPlan()?.cont;if(!t)return '';return '<section class="card"><details class="capd" data-capd="plan-global"'+(capOpen['plan-global']?' open':'')+'><summary><h3>Programme et consignes du coach</h3></summary><p class="hint" style="white-space:pre-line">'+esc(t)+'</p></details><p class="hint">Respecte l’ordre numéroté du programme, même entre Grimpe et Compléments. Les conditions et restrictions restent celles du texte original.</p></section>';}
+function planRunnable(p,row){const a=planActual(p,row);return p.kind!=='climb'&&(p.kind==='strength'||a.d!==''||a.reps!==''||a.series!=='');}
+
 function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
-  return '<div class="bloc plan-coach"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+
-  '<details><summary>Consigne originale</summary><p class="hint">'+esc(st.body)+'</p></details>'+
+  return '<div class="bloc plan-coach"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+(planBudget(st)!==''?'<p class="hint">Durée prévue du bloc : '+planBudget(st)+' min (pas un chrono d’effort).</p>':'')+
+  '<details open><summary>Consigne originale</summary><p class="hint">'+esc(st.body)+'</p></details>'+planVariantHtml(st,i,ps,r)+
   (r?'':planLegacy(st,i).st?'<p class="hint">Ancien bilan : '+esc(planLegacy(st,i).st)+'. Le détail n’a pas été renseigné.</p>':'')+
   ps.map((p,j)=>{const row=r?.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row),attrs=' data-planitem="'+i+':'+j+'"';
     return '<div class="step"><b>'+esc(p.name||p.source)+'</b><p class="hint">'+esc(p.source)+' · '+(p.optional?'Facultatif':'Obligatoire')+'</p>'+
       '<div class="tri">'+[['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'"'+attrs+' data-planstatus="'+l+'" aria-pressed="'+(s===l)+'">'+l+'</button>').join('')+'</div>'+
-      '<details class="plan-actual" data-capd="plan-edit-'+i+'-'+j+'"'+(capOpen['plan-edit-'+i+'-'+j]?' open':'')+'><summary>Adapter / renseigner le réalisé</summary>'+
+      (p.kind==='climb'?planCounterHtml(p,row,attrs):'')+'<details class="plan-actual" data-capd="plan-edit-'+i+'-'+j+'"'+(capOpen['plan-edit-'+i+'-'+j]?' open':'')+'><summary>Adapter / renseigner le réalisé</summary>'+
       '<label class="l">Exercice réalisé</label><input type="text"'+attrs+' data-planfield="name" value="'+esc(a.name)+'">'+
-      PLAN_FIELDS.map(([k,label])=>'<label class="l">'+label+(p[k]!==''?' · prévu : '+esc(p[k]):'')+'</label><input type="number" inputmode="decimal"'+attrs+' data-planfield="'+k+'" value="'+esc(a[k])+'" placeholder="Non précisé" '+(k==='kg'?'step="any"':'min="0" step="any"')+'>').join('')+
+      PLAN_FIELDS.filter(([k])=>p.kind!=='climb'||k==='rest').map(([k,label])=>'<label class="l">'+label+(p[k]!==''?' · prévu : '+esc(p[k]):'')+'</label><input type="number" inputmode="decimal"'+attrs+' data-planfield="'+k+'" value="'+esc(a[k])+'" placeholder="Non précisé" '+(k==='kg'?'step="any"':'min="0" step="any"')+'>').join('')+
       '<label class="l">Note / raison de l’adaptation</label><input type="text"'+attrs+' data-planfield="note" value="'+esc(row.note||'')+'" placeholder="Facultatif">'+
       (row.chrono?.length?'<p class="hint">'+esc(row.chrono.join(' ; '))+'</p>':'')+'</details>'+
-      '<button type="button" class="x" style="margin-top:10px"'+attrs+' data-planrun="one">Lancer le chrono de cet exercice</button></div>';
-  }).join('')+'<button type="button" class="chgo" data-planblock="'+i+'">Lancer le chrono du bloc</button>'+
-  '<p class="hint">Les exercices sans durée précise avancent au clic. Les facultatifs se lancent séparément.</p></div>';}
+      (p.kind==='climb'?'':'<button type="button" class="x" style="margin-top:10px"'+attrs+' data-planrun="one">Lancer le chrono de cet exercice</button>')+'</div>';
+  }).join('')+(ps.some((p,j)=>planRunnable(p,r?.rows[j]||{}))?'<button type="button" class="chgo" data-planblock="'+i+'">Lancer le chrono du bloc</button>':'')+
+  '<p class="hint">Le chrono concerne les exercices structurés. La grimpe et les consignes libres se valident manuellement.</p></div>';}
 function planCards(zone,steps=coachSteps()){return steps.map((st,i)=>({st,i})).filter(x=>planZone(x.st)===zone).map(({st,i})=>planDetails(st,i)).join('');}
 function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(!p)return;
   const row=planRow(st,j,true);
-  if(field==='status'){row.choice=value;if(value==='Pas fait'||value==='Fait'){delete row.chrono;delete row.timedDiff;}}
+  if(PLAN_COUNT_FIELDS.some(x=>x[0]===field)&&value!==''&&(!Number.isInteger(value)||value<0))return;
+  if(field==='status'){if(value==='Fait'&&planVariantNeeded(st)&&p.variants){say('Choisis la variante applicable avant de valider.','info');return;}row.choice=value;if(value==='Pas fait'||value==='Fait'){delete row.chrono;delete row.timedDiff;}}
   else if(field==='note')row.note=value;
-  else if(field==='name'||PLAN_FIELDS.some(x=>x[0]===field)){row.actual=row.actual||{};row.actual[field]=value;}
+  else if(field==='name'||PLAN_FIELDS.some(x=>x[0]===field)||PLAN_COUNT_FIELDS.some(x=>x[0]===field)){row.actual=row.actual||{};row.actual[field]=value;}
   planSync(st);persist();
   document.querySelectorAll('[data-planitem="'+i+':'+j+'"][data-planstatus]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.planstatus===planRowStatus(p,row))));
   const sum=document.querySelector('[data-plan-summary="'+i+'"]');if(sum)sum.textContent='Prévu par le coach · '+planProgress(st,i);
   const warm=$('plan-warm-status');if(warm)warm.textContent=echaufVal()||'À faire';
 }
 function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?{}:planLegacy(st,i),status=i<0?'':planBlockStatus(st,i);
-  return st.n+'. '+st.title+' : '+(status?status.toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+
-    (r?' — '+planExercises(st).map((p,j)=>{const row=r.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row);
-      return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; chrono : '+row.chrono.join(', '):'')+']';}).join(' / '):'');}
+  return st.n+'. '+st.title+' : '+(status?status.toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+(r?.variant?' ; variante : '+r.variant:'')+
+    (r?' — '+(r.exercises?r.exercises.map(p=>p.variants&&r.variant?{...p,...p.variants[r.variant]}:p):planLegacyExercises(st)).map((p,j)=>{const row=r.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row);
+      return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(planCountReport(p,row)?' ; '+planCountReport(p,row):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; chrono : '+row.chrono.join(', '):'')+']';}).join(' / '):'');}
 function planStart(i,only=null){
-  const st=coachSteps()[i];if(!st)return;const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>only==null?!p.optional&&!planRowStatus(p,planRow(st,j)):j===only);
+  const st=coachSteps()[i];if(!st)return;if(planVariantNeeded(st)){say('Choisis d’abord la variante applicable.','info');return;}const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>planRunnable(p,planRow(st,j))&&(only==null?!p.optional&&!planRowStatus(p,planRow(st,j)):j===only));
   if(!selected.length){say('Aucun exercice obligatoire restant à lancer. Tu peux relancer un exercice séparément.','info');return;}
-  for(const {p,j} of selected){const a=planActual(p,planRow(st,j)),n=a.series===''?1:Number(a.series),d=a.d===''?0:Number(a.d),reps=a.reps===''?0:Number(a.reps),rest=a.rest===''?0:Number(a.rest);
+  const units=[];for(const {p,j} of selected){const a=planActual(p,planRow(st,j)),n=a.series===''?1:Number(a.series),d=a.d===''?0:Number(a.d),reps=a.reps===''?0:Number(a.reps),rest=a.rest===''?0:Number(a.rest);
     if(!Number.isInteger(n)||n<1||n>100||!Number.isFinite(d)||d<0||!Number.isInteger(reps)||reps<0||!Number.isFinite(rest)||rest<0||a.d!==''&&d===0||a.reps!==''&&reps===0){say('Vérifie les séries, répétitions, durées et repos avant le chrono.','err');return;}
-    for(let k=1;k<=n;k++){steps.push({k:'Effort',ex:a.name||p.name,cat:'Autre',m:reps?'Répétitions':'Durée',reps,d,mode:d>0&&!reps?'Automatique':'Manuel',kg:a.kg,note:p.source,planJ:j,planSet:k,planCount:n});if(k<n&&rest>0)steps.push({k:'Repos',mode:'Automatique',d:rest,planJ:j,planRest:true});}}
+    units.push({p,j,a,n,d,reps,rest});}
+  const effort=(u,k)=>({k:'Effort',ex:u.a.name||u.p.name,cat:'Autre',m:u.reps?'Répétitions':'Durée',reps:u.reps,d:u.d,mode:u.d>0&&!u.reps?'Automatique':'Manuel',kg:u.a.kg,note:u.p.source,planJ:u.j,planSet:k,planCount:u.n});
+  const pause=u=>({k:'Repos',mode:'Automatique',d:u.rest,planJ:u.j,planRest:true});
+  for(let z=0;z<units.length;){const u=units[z],group=u.p.group?units.slice(z).filter(x=>x.p.group===u.p.group):[u];if(group.length>1){
+      const sequence=[];for(let k=1;k<=Math.max(...group.map(x=>x.n));k++)for(const g of group)if(k<=g.n)sequence.push({g,k});
+      sequence.forEach(({g,k},idx)=>{steps.push(effort(g,k));if(g.rest&&(idx<sequence.length-1||z+group.length<units.length))steps.push(pause(g));});z+=group.length;
+    }else{for(let k=1;k<=u.n;k++){steps.push(effort(u,k));if(k<u.n&&u.rest>0)steps.push(pause(u));}z++;}}
+
   crStart({nom:st.title,tours:1,reposT:0,steps},true,planZone(st),{day,st,i});}
 function planAdvance(x,early=false){const run=CR.planRun;if(!run||day!==run.day||x.planJ==null)return;const st=run.st;
   const row=planRow(st,x.planJ,true);
@@ -940,7 +962,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
     (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
   }
   const g=s.gain;
-  h+='\x01renfo\x02'+planCards('renfo')+chrBlock()+
+  h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+
   '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
   '<label class="l">Durée</label><div class="row g">'+numIn('seance.mobMin',s.mobMin,5,'0')+'<span class="hint">min</span></div>'+
   '<input type="text" data-f="seance.mobNote" value="'+esc(s.mobNote||'')+'" placeholder="Détail (facultatif)" style="margin-top:8px"></section>'+
@@ -948,7 +970,7 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   [['rel','Relevés de jambes','reps'],['fl','Front lever groupé','s'],['pomp','Pompes','reps']].map(([k,l,u])=>'<label class="l">'+l+' <span class="hint">(séries x '+(u==='s'?'secondes':'reps')+')</span></label><div class="row g">'+numIn('seance.gain.'+k+'.s',g[k]?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.'+k+'.r',g[k]?.r,1,'0')+'<span class="hint">'+u+'</span></div>').join('')+
   '<label class="l">Bloc à soulever <span class="hint">(charge, puis séries x secondes)</span></label><div class="row g">'+numIn('seance.gain.bas.kg',g.bas?.kg,2.5,'0')+'<span class="hint">kg</span></div><div class="row g" style="margin-top:8px">'+numIn('seance.gain.bas.s',g.bas?.s,1,'0')+'<span>x</span>'+numIn('seance.gain.bas.r',g.bas?.r,1,'0')+'<span class="hint">s</span></div>'+
   '<input type="text" data-f="seance.gain.bas.v" value="'+esc(g.bas?.v||'')+'" placeholder="Prise et préhension (ex. semi-arqué, une main)" style="margin-top:8px"></section>';
-  h+='\x01blocs\x02'+echxBlock(s)+'<section class="card"><details class="capd" data-capd="grimpeBlocs"'+(capOpen.grimpeBlocs!==false?' open':'')+'><summary><h3>Blocs et problèmes'+(s.blocs.length?' <span class="psub">· '+s.blocs.length+'</span>':'')+'</h3></summary><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+planCards('blocs')+
+  h+='\x01blocs\x02'+planGlobalCard()+echxBlock(s)+'<section class="card"><details class="capd" data-capd="grimpeBlocs"'+(capOpen.grimpeBlocs!==false?' open':'')+'><summary><h3>Blocs et problèmes'+(s.blocs.length?' <span class="psub">· '+s.blocs.length+'</span>':'')+'</h3></summary><p class="hint">Les projets et blocs durs : board, salle, dehors.</p>'+planCards('blocs')+
   s.blocs.map((b,i)=>{const cot=(b.pl==='Salle')?gradeList(curLieu()):/^Moonboard/.test(b.pl||'')?MOON:BOARD;const lst=enCours(placeOf(b));const P='seance.blocs.'+i+'.';return '<div class="bloc'+(b.fold?' bf':'')+'"><div class="hd"><button type="button" class="bft" data-bf="'+i+'"><span class="pm">'+(b.fold?'+':'−')+'</span>'+blocHd(b,i)+'</button><button type="button" class="x" data-del="'+i+'">Retirer</button></div><div class="bbody">'+
     placeBlock(b,i)+
     (lst.length||b.ref?'<div style="margin-top:8px">'+chips(P+'src',['Nouveau','Déjà essayé'],b.src||'Nouveau')+'</div>':'')+
@@ -1161,6 +1183,8 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
   if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
+  if(b.dataset.planvariant){const [i,v]=b.dataset.planvariant.split(':');planChoose(Number(i),v);return;}
+  if(b.dataset.planadjust){const [k,d]=b.dataset.planadjust.split(':'),[i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){planWrite(b,k,Math.max(0,Number(planCountActual(p,planRow(st,j),k)||0)+Number(d)));render();}return;}
   if(b.dataset.planstatus){planWrite(b,'status',b.dataset.planstatus);render();return;}
   if(b.dataset.planrun){const [i,j]=b.dataset.planitem.split(':').map(Number);planStart(i,j);return;}
   if(b.dataset.planblock!=null){planStart(Number(b.dataset.planblock));return;}
