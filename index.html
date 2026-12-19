@@ -623,7 +623,7 @@ const chips=(key,list,val,cls='')=>{if(list.length>7&&val!=null&&val!==''){const
 const mchips=(key,list,arr)=>'<div class="chips multi">'+list.map(x=>'<button type="button" class="chip" data-m="'+esc(key)+'" data-v="'+esc(x)+'" aria-pressed="'+((arr||[]).includes(x))+'">'+esc(x)+'</button>').join('')+'</div>';
 const hm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
 const mins=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):null;};
-const autoDuree=()=>{const s=D.seance,a=mins(s.arrivee);if(a==null)return null;let b=mins(s.depart);if(b==null){if(day!==iso(new Date()))return null;b=mins(hm());}let d=b-a;if(d<0)d+=1440;return Math.round(d/5)*5;};
+const autoDuree=()=>{const s=D.seance,a=mins(s.arrivee),b=mins(s.depart);if(a==null||b==null)return null;let d=b-a;if(d<0)d+=1440;return Math.round(d/5)*5;};
 const dureeOf=()=>{const s=D.seance;return s.duree!==''&&s.duree!=null?Number(s.duree):autoDuree();};
 const hhmm=n=>n>=60?Math.floor(n/60)+' h '+pad(n%60):n+' min';
 const placeOf=b=>b.pl==='Salle'?curLieu():(b.pl||'');
@@ -731,9 +731,9 @@ async function swSave(){const d=swDraft();const miss=[];if(d.lieu!==swLieu||!(d.
 async function swDel(row){const x=(cache.spray||[]).find(y=>y.row===row);if(!x)return;
   const values=[x.date,txt(x.lieu),txt(x.nom),txt(x.cot),txt(x.styles),x.prises,'Démonté','Saisi via l\'appli, retiré le '+parisNow()+'.',x.photo];
   await enqueue({kind:'spraymaj',day,row,payload:{items:[{tab:'Spray wall',row,guardCol:8,values}]}});}
-const WSTEPS=[['prevu','Prévu'],['seance','Séance'],['blocs','Grimpe'],['renfo','Compléments'],['bilan','Bilan']];
+const WSTEPS=[['prevu','Préparation'],['blocs','Grimpe'],['renfo','Compléments'],['bilan','Bilan']];
 let sstep=0;
-function wizSteps(){return WSTEPS.filter(([k])=>k!=='prevu'||(curPlan()?.cont));}
+function wizSteps(){return WSTEPS;}
 function wizard(h){const parts={};h.split('\x01').forEach(x=>{if(!x)return;const k=x.indexOf('\x02');parts[x.slice(0,k)]=x.slice(k+1);});
   const st=wizSteps();if(sstep>=st.length)sstep=st.length-1;if(sstep<0)sstep=0;
   const nav='<div class="wiz" role="tablist" aria-label="Étapes de la séance">'+st.map(([k,l],i)=>'<button type="button" class="wz'+(i===sstep?' on':'')+(i<sstep?' done':'')+'" data-wz="'+i+'" aria-current="'+(i===sstep?'step':'false')+'"><b>'+(i+1)+'</b><span>'+esc(l)+'</span></button>').join('')+'</div>';
@@ -967,13 +967,14 @@ function planGrimpeCompare(steps=coachSteps(),blocs=D.seance.blocs||[]){
 }
 function planGrimpeEntry(st,i){return planGrimpeCompare().entries.find(e=>e.i===i&&planKey(e.st)===planKey(st));}
 function planGrimpeLabel(e){return e.total?(e.status==='Fait'?'Fait · ':e.matched?'Partiel · ':'À faire · ')+e.matched+'/'+e.total+' blocs compatibles'+(e.groups.some(g=>g.uncheckable)?' · style/support à vérifier':''):'Non vérifiable automatiquement';}
-const grimpeProgramStepKey=i=>'grimpe-detail-'+day+'-'+i;
-function planGrimpeProgram(){
+const grimpeProgramStepKey=(i,scope='grimpe')=>scope+'-detail-'+day+'-'+i;
+function planGrimpeProgram(scope='grimpe'){
   const p=curPlan();if(!p?.cont)return '';
   const steps=coachSteps(p),parsed=splitSteps(p.cont);
-  return '<section class="card"><details class="capd" data-capd="grimpe-program"'+(capOpen['grimpe-program']?' open':'')+'><summary><h3>Programme du coach</h3></summary>'+
+  const key=scope+'-program',prep=scope==='prep';
+  return '<section class="card"><details class="capd" data-capd="'+key+'"'+((capOpen[key]??prep)?' open':'')+'><summary><h3>Programme du coach</h3></summary>'+
     (parsed.steps.length&&parsed.pre?'<p class="hint" style="white-space:pre-line">'+esc(parsed.pre)+'</p>':'')+
-    steps.map((st,i)=>{const k=grimpeProgramStepKey(i);return '<details class="step capd" id="grimpe-step-'+i+'" data-capd="'+esc(k)+'"'+(capOpen[k]!==false?' open':'')+'><summary><b>'+esc(st.n+'. '+st.title)+'</b></summary><p class="hint" style="white-space:pre-line">'+esc(st.body)+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</details>';}).join('')+'</details></section>';
+    steps.map((st,i)=>{const k=grimpeProgramStepKey(i,scope);return '<details class="step capd" id="'+scope+'-step-'+i+'" data-capd="'+esc(k)+'"'+((capOpen[k]??!prep)?' open':'')+'><summary><b>'+esc(st.n+'. '+st.title)+'</b></summary><p class="hint" style="white-space:pre-line">'+esc(st.body)+'</p>'+(planZone(st)==='renfo'?'<button type="button" class="lnk" data-planjump="'+i+'">Voir dans Compléments</button>':'')+'</details>';}).join('')+'</details></section>';
 }
 function planGrimpeFollow(){
   const p=curPlan();if(!p?.cont)return '';
@@ -1095,15 +1096,9 @@ function grimpeAddBloc(warm){
 
 function viewSeance(){const s=D.seance,p=curPlan();let h='';
   const typ=s.type||p?.type||'Bloc';
-  h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
+  h+='\x01prevu\x02<section class="card"><h3>Informations de séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
   '<label class="l">Lieu</label>'+chips('seance.lieu',LIEUX_(),s.lieu||LIEUX_()[0])+(s.lieu==='Autre'?'<input type="text" data-f="seance.lieuAutre" value="'+esc(s.lieuAutre)+'" placeholder="Nom de la salle ou du site" style="margin-top:8px">':'')+
-  (day===iso(new Date())?(s.arrivee?'<p class="hint" style="margin-top:10px">Arrivé à '+esc(s.arrivee)+(s.depart?', parti à '+esc(s.depart)+' : '+hhmm(autoDuree()):' : '+hhmm(autoDuree()??0)+' sur place')+'.</p>':'<div class="chrono"><button type="button" id="arrive">J\'arrive à la salle</button><span class="hint">lance le chrono de la séance</span></div>'):'')+
-  '</section>';
-  if(p&&p.cont){const parsed=splitSteps(p.cont),pre=parsed.steps.length?parsed.pre:'',steps=coachSteps(p);
-    h+='\x01prevu\x02<section class="card"><h3>Ce qui est prévu</h3><p class="hint">Programme original du coach. Renseigne le réalisé dans Grimpe et Compléments.</p>'+
-    steps.map(st=>'<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><details><summary>Détail</summary>'+esc(st.body)+'</details></div>').join('')+
-    (pre?'<details class="hint" style="margin-top:8px"><summary>Consigne du jour</summary>'+esc(pre)+'</details>':'')+'</section>';
-  }
+  '</section>'+planGrimpeProgram('prep');
   const g=s.gain;
   h+='\x01renfo\x02'+planGlobalCard()+planCards('renfo')+chrBlock()+'<section class="card"><details class="capd" data-capd="echx-personal"'+(capOpen['echx-personal']?' open':'')+'><summary>Entraînement personnel d’échauffement</summary>'+chrBlock('echx')+'</details></section>'+
   '<section class="card"><h3>Mobilité et étirements</h3>'+mchips('seance.mob',MOBX,s.mob||[])+
@@ -1116,9 +1111,9 @@ function viewSeance(){const s=D.seance,p=curPlan();let h='';
   h+='\x01blocs\x02'+planGrimpeProgram()+grimpeBlocSection(s,true)+grimpeBlocSection(s,false)+planGrimpeFollow()+timerBlock();
   const ad=autoDuree();
   h+='\x01bilan\x02'+'<section class="card"><h3>Bilan</h3>'+
-  '<label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
-  (ad!=null?'<p class="hint">Durée calculée : '+hhmm(ad)+(s.depart?'':' (jusqu\'à maintenant, l\'heure de départ sera notée à l\'envoi)')+'. Touche une durée ci-dessous seulement pour la corriger.</p>':'<p class="hint">Mets l\'heure d\'arrivée et de départ, ou la durée directement.</p>')+
   '<label class="l">Durée (min)</label>'+numIn('seance.duree',s.duree,5,ad!=null?String(ad):(p?.duree||'0'))+'<div style="margin-top:8px">'+chips('seance.duree',[90,105,120,135,150],s.duree)+'</div>'+
+  '<details class="capd" data-capd="bilan-horaires"'+((capOpen['bilan-horaires']??!!(s.arrivee||s.depart))?' open':'')+'><summary>Horaires (facultatif)</summary><label class="l">Arrivée et départ</label><div class="row g"><input type="time" data-f="seance.arrivee" value="'+esc(s.arrivee||'')+'" style="max-width:8em"><span>→</span><input type="time" data-f="seance.depart" value="'+esc(s.depart||'')+'" style="max-width:8em"></div>'+
+  (ad!=null?'<p class="hint">Durée calculée : '+hhmm(ad)+'. La durée saisie manuellement reste prioritaire.</p>':'<p class="hint">Si tu renseignes les deux horaires, la durée sera calculée. Sinon, saisis directement les minutes.</p>')+'</details>'+
   '<label class="l">Effort de la séance, sur 10</label>'+chips('seance.effort',['3','4','5','5.5','6','6.5','7','7.5','8','8.5','9','10'],s.effort)+(p?.rpe?'<div class="hint">Cible : '+esc(p.rpe)+'/10</div>':'')+
   '<label class="l">Meilleure perf du jour</label><input type="text" data-f="seance.perf" value="'+esc(s.perf)+'" placeholder="'+esc(bestGuess()||'Ex. Titan Fall 7A+ enchaîné')+'">'+
   (echaufIdx()<0?'<details class="capd" data-capd="warm-status"'+(capOpen['warm-status']?' open':'')+'><summary>Échauffement (facultatif)</summary>'+chips('seance.echauf',['Oui','Partiel','Non'],s.echauf)+'</details>':'')+
@@ -1301,7 +1296,6 @@ document.addEventListener('click',e=>{if(e.target.id==='dback'){$('drawer').hidd
   if(b.dataset.k&&b.dataset.k.startsWith('pf:')){const k=b.dataset.k.slice(3);setPE(k,String(pval(k))===b.dataset.v?'':b.dataset.v);render();return;}
   if(b.dataset.m&&b.dataset.m.startsWith('pf:')){const k=b.dataset.m.slice(3);const a=plist(k);const j=a.indexOf(b.dataset.v);if(j>=0)a.splice(j,1);else a.push(b.dataset.v);setPE(k,a.join(', '));render();return;}
   if(b.dataset.m){const k=b.dataset.m,v=b.dataset.v;const a=(getP(k)||[]).slice();const j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v);setP(k,a);render();return;}
-  if(b.id==='arrive'){D.seance.arrivee=hm();persist();render();return;}
   if(b.dataset.demonte){demonte(Number(b.dataset.demonte));return;}
   if(b.dataset.planjump!=null){const i=Number(b.dataset.planjump),st=coachSteps()[i];if(st){const z=planZone(st);if(z!=='renfo'){capOpen['grimpe-program']=true;capOpen[grimpeProgramStepKey(i)]=true;capOpen.grimpeBlocs=true;}const n=wizSteps().findIndex(([k])=>k===(z==='renfo'?'renfo':'blocs'));if(n>=0){wizGo(n);$(z==='renfo'?'coach-step-'+i:'grimpe-step-'+i)?.scrollIntoView({block:'start',behavior:'smooth'});}}return;}
   if(b.dataset.planrest){const [i,j]=b.dataset.planitem.split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(p){const sec=Number(planActual(p,planRow(st,j)).rest);if(Number.isFinite(sec)&&sec>0&&sec<=5940){TM.end=0;TM.left=0;clearInterval(TM.iv);TM.iv=0;TM.dur=sec;localStorage.setItem('coach:timer',sec);capOpen.timer=true;tmCmd('go');$('tmd')?.scrollIntoView({block:'center',behavior:'smooth'});}else say('Renseigne une durée de repos valide.','err');}return;}
@@ -1602,7 +1596,6 @@ async function sendCapture(){if(!images.capture.length)throw{message:'choisis d\
   const job={kind:'capture',day,payload:{captures:caps,appli:[parisStamp(),day,'Capture'+(D.cap.type?' : '+D.cap.type:''),'','','','',txt(D.cap.note||''),'','','']}};
   images.capture=[];D.cap={type:'',note:''};persist();render();await enqueue(job);}
 async function sendSeance(){const s=D.seance,m=D.matin,p=curPlan();const stamp=parisNow();
-  if(s.arrivee&&!s.depart&&day===iso(new Date())){s.depart=hm();persist();}
   const duree=dureeOf();
   const prev=D.sent.seance||{};
   const steps=coachSteps(p);

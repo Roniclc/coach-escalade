@@ -3,6 +3,7 @@
 Ce journal démarre avec la documentation commune aux assistants IA. Il ne reconstitue pas les anciens commits ; consulter l'historique Git pour les changements antérieurs.
 
 ## Non publié
+- Parcours de séance en quatre étapes : Préparation (type, lieu, programme si présent), Grimpe, Compléments, Bilan. Suppression du chrono de durée totale, saisie de la durée dans Bilan et horaires facultatifs conservés ; minuteurs de repos et d'entraînement inchangés. Cache PWA v62.
 - Programme du coach dans Grimpe : chaque étape est repliable indépendamment, sans modifier les consignes ni la comparaison. Cache PWA v61.
 ### Grimpe simplifiée
 - Liste unique des blocs saisis affichée dans deux sections Échauffement et Corps de séance, mêmes champs de saisie dans chacune et libellés adaptés au type de séance (bloc, voie ou ascension pour les profils mixtes), programme et comparaison repliables. La phase est utilisée automatiquement pour la comparaison ; anciens blocs sans phase conservés. Suppression des anciennes cases et compteurs de grimpe affichés ; les valeurs historiques restent conservées.
