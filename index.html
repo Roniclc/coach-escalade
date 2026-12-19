@@ -772,6 +772,84 @@ function viewAvant(){const m=D.matin;
 const seancePlanStep=(st,i)=>{const v=D.seance.steps[i]||{};return '<div class="step"><b>'+esc(st.n+'. '+st.title)+'</b><div class="tri">'+
       [['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'" data-k="seance.steps.'+i+'.st" data-v="'+l+'" aria-pressed="'+(v.st===l)+'">'+l+'</button>').join('')+'</div>'+
       (v.st==='Modifié'||v.st==='Pas fait'?'<input type="text" data-f="seance.steps.'+i+'.note" value="'+esc(v.note||'')+'" placeholder="Ce qui a changé" style="margin-top:8px">':'')+'</div>'};
+// Programme du coach : conserver la consigne d'origine et ne convertir que les doses explicites.
+const PLAN_FIELDS=[['series','Séries'],['reps','Répétitions'],['d','Durée (s)'],['kg','Charge (kg)'],['rest','Repos entre séries (s)']];
+const planClean=x=>String(x??'').trim();
+const planTime=x=>{const m=planClean(x).match(/^(\d+(?:[.,]\d+)?)\s*(s|sec|min|m)?$/i);return m?Number(m[1].replace(',','.'))*(/^(min|m)$/i.test(m[2]||'')?60:1):'';};
+const planNumber=x=>{const s=planClean(x).replace(',','.');return /^[+-]?\d+(?:\.\d+)?$/.test(s)?Number(s):'';};
+function planExercise(text){
+  const source=planClean(text),parts=source.split(/\s*\|\s*/),p={name:parts[0],series:'',reps:'',d:'',kg:'',rest:'',optional:false,source};
+  if(parts.length>1){for(const part of parts.slice(1)){const m=part.match(/^([^=]+)=(.*)$/);if(!m){if(/^facultatif$/i.test(part))p.optional=true;continue;}
+      const k=m[1].trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),v=m[2].trim();
+      if(k==='series')p.series=planNumber(v);else if(k==='repetitions'||k==='reps')p.reps=planNumber(v);else if(k==='duree')p.d=planTime(v);else if(k==='repos')p.rest=planTime(v);else if(k==='charge')p.kg=planNumber(v.replace(/\s*kg$/i,''));else if(k==='facultatif')p.optional=/^(oui|true|1)$/i.test(v);}
+  }else{
+    const m=source.match(/^(.+?)\s*[:–—-]?\s+(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(répétitions?|rép\.?|reps?|s|sec|min)\s*$/i),t=source.match(/^(.+?)\s*[:–—-]?\s+(\d+(?:[.,]\d+)?)\s*(s|sec|min)\s*$/i),q=source.match(/^(.+?)\s*[:–—-]?\s+(\d+)\s*(répétitions?|rép\.?|reps?)\s*$/i);
+    const safe=!/[;,/()]|\bou\b|\bà\b|\bentre\b|\bmax\b|\brepos\b/i.test(source);
+    if(safe&&m&&!/\d/.test(m[1])){p.name=m[1].trim();p.series=Number(m[2]);if(/^r/i.test(m[4]))p.reps=Number(m[3]);else p.d=planTime(m[3]+m[4]);}
+    else if(safe&&t&&!/\d/.test(t[1])){p.name=t[1].trim();p.d=planTime(t[2]+t[3]);}
+    else if(safe&&q&&!/\d/.test(q[1])){p.name=q[1].trim();p.reps=Number(q[2]);}
+    p.optional=/(?:^|\s)facultati(?:f|ve)(?:\s|$|[.)])/i.test(source);
+  }return p;
+}
+function planExercises(st){let body=String(st.body||st.title||'').trim(),i=body.indexOf(':');if(i>=0&&body.slice(0,i).trim()===st.title)body=body.slice(i+1).trim();
+  const lines=body.split(/\n\s*(?:[-•*]\s+|(?=[^\n]*\|))/).map(x=>x.replace(/^[-•*]\s+/,'').trim()).filter(Boolean);
+  return (lines.length?lines:[body||st.title]).map(planExercise);}
+function coachSteps(p=curPlan()){if(!p?.cont)return [];const {steps}=splitSteps(p.cont);return steps.length?steps:[{n:'1',title:'Programme du coach',body:p.cont}];}
+const planZone=st=>/chauff/i.test(st.title)?'echx':/compl|renfo|gainage|pompe|mobil|étir|etir|soulever|lift|antago|suspens|poutre|front|récup|recup/i.test(st.title)?'renfo':'blocs';
+const planKey=st=>String(st.n)+'\n'+st.body;
+function planRecord(st,create=false){let records=D.seance.planExec||[];let r=records.find(x=>x.key===planKey(st));if(!r&&create){r={key:planKey(st),n:st.n,title:st.title,source:st.body,rows:{}};D.seance.planExec=records.concat(r);}return r;}
+function planRow(st,j,create=false){const r=planRecord(st,create);if(!r)return {};if(create&&!r.rows[j])r.rows[j]={};return r.rows[j]||{};}
+function planActual(p,row){const a={};for(const k of ['name',...PLAN_FIELDS.map(x=>x[0])])a[k]=Object.prototype.hasOwnProperty.call(row.actual||{},k)?row.actual[k]:p[k];return a;}
+const planEqual=(a,b)=>String(a??'').trim()===String(b??'').trim();
+function planChanged(p,row){const a=planActual(p,row);return ['name',...PLAN_FIELDS.map(x=>x[0])].some(k=>!planEqual(a[k],p[k]));}
+function planRowStatus(p,row){if(row.choice==='Pas fait')return 'Pas fait';if(row.choice==='Modifié'||row.choice==='Fait'&&(planChanged(p,row)||row.timedDiff))return 'Modifié';return row.choice==='Fait'?'Fait':'';}
+function planBlockStatus(st,i){const ps=planExercises(st),required=ps.map((p,j)=>({p,j})).filter(x=>!x.p.optional),r=planRecord(st);if(!required.length)return 'Fait';if(!r)return D.seance.steps[i]?.st||'';
+  const states=required.map(({p,j})=>planRowStatus(p,r.rows[j]||{}));if(states.every(x=>x==='Fait'))return 'Fait';if(states.every(x=>x==='Pas fait'))return 'Pas fait';if(states.some(x=>x==='Modifié'))return 'Modifié';if(states.some(Boolean))return 'Partiel';return '';}
+function planDose(a){return [a.series!==''?a.series+' série(s)':'',a.reps!==''?a.reps+' rép.':'',a.d!==''?a.d+' s':'',a.kg!==''?a.kg+' kg':'',a.rest!==''?'repos '+a.rest+' s':''].filter(Boolean).join(' · ');}
+function planProgress(st,i){const ps=planExercises(st),r=planRecord(st),required=ps.filter(x=>!x.optional).length,done=ps.filter((p,j)=>!p.optional&&planRowStatus(p,r?.rows[j]||{})==='Fait').length;return (planBlockStatus(st,i)||'À faire')+' · '+done+'/'+required+' obligatoires faits';}
+function planDetails(st,i){const ps=planExercises(st),r=planRecord(st);
+  return '<div class="bloc plan-coach"><h3>'+esc(st.n+'. '+st.title)+'</h3><p class="hint" data-plan-summary="'+i+'">Prévu par le coach · '+esc(planProgress(st,i))+'</p>'+
+  '<details><summary>Consigne originale</summary><p class="hint">'+esc(st.body)+'</p></details>'+
+  (r?'':D.seance.steps[i]?.st?'<p class="hint">Ancien bilan : '+esc(D.seance.steps[i].st)+'. Le détail n’a pas été renseigné.</p>':'')+
+  ps.map((p,j)=>{const row=r?.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row),attrs=' data-planitem="'+i+':'+j+'"';
+    return '<div class="step"><b>'+esc(p.name||p.source)+'</b><p class="hint">'+esc(p.source)+' · '+(p.optional?'Facultatif':'Obligatoire')+'</p>'+
+      '<div class="tri">'+[['Fait','ok'],['Modifié',''],['Pas fait','no']].map(([l,c])=>'<button type="button" class="chip '+c+'"'+attrs+' data-planstatus="'+l+'" aria-pressed="'+(s===l)+'">'+l+'</button>').join('')+'</div>'+
+      '<details class="plan-actual" data-capd="plan-edit-'+i+'-'+j+'"'+(capOpen['plan-edit-'+i+'-'+j]?' open':'')+'><summary>Adapter / renseigner le réalisé</summary>'+
+      '<label class="l">Exercice réalisé</label><input type="text"'+attrs+' data-planfield="name" value="'+esc(a.name)+'">'+
+      PLAN_FIELDS.map(([k,label])=>'<label class="l">'+label+(p[k]!==''?' · prévu : '+esc(p[k]):'')+'</label><input type="number" inputmode="decimal"'+attrs+' data-planfield="'+k+'" value="'+esc(a[k])+'" placeholder="Non précisé" '+(k==='kg'?'step="any"':'min="0" step="any"')+'>').join('')+
+      '<label class="l">Note / raison de l’adaptation</label><input type="text"'+attrs+' data-planfield="note" value="'+esc(row.note||'')+'" placeholder="Facultatif">'+
+      (row.chrono?.length?'<p class="hint">'+esc(row.chrono.join(' ; '))+'</p>':'')+'</details>'+
+      '<button type="button" class="x" style="margin-top:10px"'+attrs+' data-planrun="one">Lancer le chrono de cet exercice</button></div>';
+  }).join('')+'<button type="button" class="chgo" data-planblock="'+i+'">Lancer le chrono du bloc</button>'+
+  '<p class="hint">Les exercices sans durée précise avancent au clic. Les facultatifs se lancent séparément.</p></div>';}
+function planCards(zone,steps=coachSteps()){return steps.map((st,i)=>({st,i})).filter(x=>planZone(x.st)===zone).map(({st,i})=>planDetails(st,i)).join('');}
+function planWrite(b,field,value){const [i,j]=String(b.dataset.planitem||'').split(':').map(Number),st=coachSteps()[i],p=st&&planExercises(st)[j];if(!p)return;
+  const row=planRow(st,j,true);
+  if(field==='status'){row.choice=value;if(value==='Pas fait'){delete row.chrono;delete row.timedDiff;}}
+  else if(field==='note')row.note=value;
+  else if(field==='name'||PLAN_FIELDS.some(x=>x[0]===field)){row.actual=row.actual||{};row.actual[field]=value;}
+  persist();
+  document.querySelectorAll('[data-planitem="'+i+':'+j+'"][data-planstatus]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.planstatus===planRowStatus(p,row))));
+  const sum=document.querySelector('[data-plan-summary="'+i+'"]');if(sum)sum.textContent='Prévu par le coach · '+planProgress(st,i);
+  const warm=$('plan-warm-status');if(warm)warm.textContent=echaufVal()||'À faire';
+}
+function planReport(st,i,record=null){const r=record||planRecord(st),legacy=i<0?{}:D.seance.steps[i]||{},status=i<0?'':planBlockStatus(st,i);
+  return st.n+'. '+st.title+' : '+(status?status.toLowerCase():'non précisé')+(legacy.note?' ('+legacy.note+')':'')+
+    (r?' — '+planExercises(st).map((p,j)=>{const row=r.rows[j]||{},a=planActual(p,row),s=planRowStatus(p,row);
+      return p.source+' ['+(p.optional?'facultatif, ':'')+(s||'non précisé')+(s&&s!=='Pas fait'?' ; '+(row.chrono?.length?'paramètres saisis : ':'réalisé déclaré : ')+(a.name||p.name)+(planDose(a)?' · '+planDose(a):''):'')+(row.note?' ; note : '+row.note:'')+(row.chrono?.length?' ; chrono : '+row.chrono.join(', '):'')+']';}).join(' / '):'');}
+function planStart(i,only=null){
+  const st=coachSteps()[i];if(!st)return;const ps=planExercises(st),steps=[],selected=ps.map((p,j)=>({p,j})).filter(({p,j})=>only==null?!p.optional&&!planRowStatus(p,planRow(st,j)):j===only);
+  if(!selected.length){say('Aucun exercice obligatoire restant à lancer. Tu peux relancer un exercice séparément.','info');return;}
+  for(const {p,j} of selected){const a=planActual(p,planRow(st,j)),n=a.series===''?1:Number(a.series),d=a.d===''?0:Number(a.d),reps=a.reps===''?0:Number(a.reps),rest=a.rest===''?0:Number(a.rest);
+    if(!Number.isInteger(n)||n<1||n>100||!Number.isFinite(d)||d<0||!Number.isInteger(reps)||reps<0||!Number.isFinite(rest)||rest<0||a.d!==''&&d===0||a.reps!==''&&reps===0){say('Vérifie les séries, répétitions, durées et repos avant le chrono.','err');return;}
+    for(let k=1;k<=n;k++){steps.push({k:'Effort',ex:a.name||p.name,cat:'Autre',m:reps?'Répétitions':'Durée',reps,d,mode:d>0&&!reps?'Automatique':'Manuel',kg:a.kg,note:p.source,planJ:j,planSet:k,planCount:n});if(k<n&&rest>0)steps.push({k:'Repos',mode:'Automatique',d:rest,planJ:j,planRest:true});}}
+  crStart({nom:st.title,tours:1,reposT:0,steps},true,planZone(st),{day,st,i});}
+function planAdvance(x,early=false){const run=CR.planRun;if(!run||day!==run.day||x.planJ==null)return;const st=run.st;
+  const row=planRow(st,x.planJ,true);
+  if(x.k==='Effort'&&x.planSet===1){row.chrono=[];row.timedDiff=false;}
+  const elapsed=x.d?Math.max(0,Math.min(x.d,Math.round(x.d-Math.max(0,crLeft())))):null;
+  if(early&&x.d&&elapsed<x.d){row.timedDiff=true;(row.chrono??=[]).push((x.planRest?'Repos':'Série '+x.planSet)+' : '+elapsed+'/'+x.d+' s');}
+  if(x.k==='Effort'){(row.chrono??=[]).push('Série '+x.planSet+'/'+x.planCount+(x.d&&!early?' · '+x.d+' s':''));row.choice=x.planSet===x.planCount?'Fait':'Modifié';}persist();}
 function viewSeance(){const s=D.seance,p=curPlan();let h='',done='';
   const typ=s.type||p?.type||'Bloc';
   h+='\x01seance\x02<section class="card"><h3>La séance</h3><label class="l">Type</label>'+chips('seance.type',TYPES,typ)+
